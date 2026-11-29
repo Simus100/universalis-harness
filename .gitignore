@@ -285,3 +285,8 @@ media/domain-switch/
 # Bozza della licenza (conservata come storia). In vigore e' il file LICENSE nella radice:
 # pubblicare anche la bozza farebbe comparire due licenze diverse nello stesso repository.
 media/licenza-proposta/
+
+# ---- materiali personali dell'utente (testi da usare fuori dal repository) ----
+# la scheda per il portfolio e' un testo privato da incollare altrove, non documentazione del
+# progetto: pubblicarla sul repo pubblico la renderebbe indicizzabile senza motivo
+media/portfolio-scheda-harness.md
