@@ -12,6 +12,7 @@
  * l'esito dell'azione successiva — bersaglio, autorità, evidenza, conseguenza — e mai per cose
  * che si possono scoprire da soli o che hanno un default sensato.
  */
+import { STRICT_SAMPLING } from "./tool-strict.mjs";
 
 const DESCRIPTION = [
   "Pone all'utente una o più domande a scelta multipla in chat e ATTENDE la risposta: la risposta torna come dato strutturato (opzioni scelte, eventuale testo libero), quindi non va interpretata.",
@@ -103,6 +104,7 @@ export function createAskExtension({ broker, toolName = "ask_user", log = () => 
       "Non chiedere mai credenziali con `ask_user`: indica un file o una variabile d'ambiente e leggili tu.",
     ],
     parameters: PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(toolCallId, params, signal, onUpdate, _ctx) {
       try {
         const r = await broker.ask({ id: toolCallId, params: params || {}, signal, reason: "tool ask_user" });

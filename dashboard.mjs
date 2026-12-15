@@ -73,6 +73,9 @@ import {
 } from "./media/providers.mjs";
 import { bilancioContesto, sprecoCache, classeErrore, impronta } from "./media/contesto.mjs";
 import { createControlloTurnoExtension } from "./media/controllo-turno.mjs";
+import { createContextEditingExtension } from "./media/context-editing.mjs";
+import { createContestoToolExtension } from "./media/contesto-tool.mjs";
+import { createMcpExtension } from "./media/mcp-tool.mjs";
 import {
   VOCI as TTS_VOCI,
   elencoCache as ttsElencoCache,
@@ -1733,8 +1736,32 @@ function progettoPromptNote() {
  */
 function conNotaProgetto(testo) {
   const nota = progettoPromptNote();
-  if (!nota) return testo;
-  return `${testo}\n\n[contesto progetto, aggiornato adesso]${nota}`;
+  const metro = rigaBudget();
+  const extra = [nota ? `[contesto progetto, aggiornato adesso]${nota}` : "", metro].filter(Boolean).join("\n\n");
+  return extra ? `${testo}\n\n${extra}` : testo;
+}
+
+/**
+ * Il «metro» (punto 5): quattro numeri in coda al messaggio dell'utente, che il modello vede a
+ * ogni turno. Non e' un promemoria generico: e' la sua misura del contesto e del costo, perche'
+ * possa decidere da se' quando compattare (tool `contesto`). Sta in CODA e non nel prefisso:
+ * il prefisso deve restare identico per non rompere la cache.
+ */
+function rigaBudget() {
+  try {
+    if (!session) return "";
+    const l = contestoLedger();
+    const fin = model?.contextWindow || 0;
+    if (!l || !fin) return "";
+    const parti = [`contesto ${l.totale} token (${l.percento}% della finestra da ${fin})`];
+    if (ultimoTurno && Number.isFinite(ultimoTurno.ms)) {
+      parti.push(`ultimo turno ${Math.round(ultimoTurno.ms / 1000)} s, ${Number(ultimoTurno.cost || 0).toFixed(4)} $`);
+    }
+    if (l.percento >= 60) parti.push("oltre il 60%: valuta contesto{azione:\"compatta\"}");
+    return `[budget] ${parti.join(" · ")}`;
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -1831,6 +1858,74 @@ const CONTROLLO_TURNO = createControlloTurnoExtension({
   },
 });
 
+// ---- tool MCP: nessun mcp.json = nessun server = nessun tool (costo zero) ----
+const MCP_EXT = createMcpExtension({ log: (m) => console.log(m) });
+
+// ---- il metro del contesto (punto 5): lo stato leggibile + il tool che il modello puo' chiamare ----
+let ultimoTurno = null;
+const CONTESTO_EXT = createContestoToolExtension({
+  log: (m) => console.log(m),
+  stato: () => {
+    const l = contestoLedger();
+    if (!l) return null;
+    return { totale: l.totale, percento: l.percento, finestra: model?.contextWindow || 0, sezioni: l.sezioni, ultimoTurno };
+  },
+});
+
+// ---- context editing (potatura selettiva dei tool result) + compattazione automatica ----
+// Perche' non basta /compact: la compattazione riassume (perde i dettagli e costa); il context
+// editing svuota i risultati vecchi e lascia il resto com'e'. Si attiva solo sopra soglia e
+// solo se il risparmio supera `minimoToken` (invalidare il prefisso costa 50x la cache).
+const EDITING_OFF = String(process.env.DASH_EDITING ?? "on").trim().toLowerCase() === "off";
+const CONTEXT_EDITING = createContextEditingExtension({
+  log: (m) => console.log(m),
+  ...(Number(process.env.DASH_EDITING_SOGLIA) > 0 ? { sogliaPercento: Number(process.env.DASH_EDITING_SOGLIA) } : {}),
+  ...(Number(process.env.DASH_EDITING_MINIMO) > 0 ? { minimoToken: Number(process.env.DASH_EDITING_MINIMO) } : {}),
+});
+
+// Compattazione automatica: a turno finito, se il contesto ha passato la soglia, `session.compact()`
+// parte da sola (una volta per volta). Spenta con DASH_COMPATTA_AUTO=off.
+const COMPATTA_AUTO = String(process.env.DASH_COMPATTA_AUTO ?? "on").trim().toLowerCase() !== "off";
+const COMPATTA_SOGLIA_TOK = Number(process.env.DASH_COMPATTA_SOGLIA) > 0 ? Number(process.env.DASH_COMPATTA_SOGLIA) : 300000;
+const COMPATTA_PERC = Number(process.env.DASH_COMPATTA_PERCENTO) > 0 ? Number(process.env.DASH_COMPATTA_PERCENTO) : 0.6;
+let compattazioneAutoInCorso = false;
+
+/** La soglia vera e' la piu' bassa fra il tetto in token e la quota della finestra. */
+function sogliaCompattazione() {
+  const perFinestra = Math.round((model?.contextWindow || 0) * COMPATTA_PERC);
+  if (!perFinestra) return COMPATTA_SOGLIA_TOK;
+  return Math.min(COMPATTA_SOGLIA_TOK, perFinestra);
+}
+
+/** Da chiamare a turno finito: se serve, compatta una volta e lo dice in chat. */
+function forseCompattaAutomatico() {
+  try {
+    if (!COMPATTA_AUTO || !session || compattazioneAutoInCorso) return;
+    if (session.isStreaming || session.isCompacting || !session.isIdle) return;
+    const l = contestoLedger();
+    if (!l || !Number.isFinite(l.totale)) return;
+    const soglia = sogliaCompattazione();
+    if (l.totale < soglia) return;
+    compattazioneAutoInCorso = true;
+    console.log(`[compattazione-auto] contesto ${l.totale} token >= soglia ${soglia}: compattazione automatica`);
+    broadcast("status", { compacting: true });
+    Promise.resolve(session.compact())
+      .then((out) => {
+        const ta = out?.estimatedTokensAfter ?? null;
+        if (ta != null) compactEstimate = { tokens: ta, window: model?.contextWindow ?? null, at: Date.now() };
+        broadcast("sessions", getSessionsPayload());
+      })
+      .catch((e) => console.warn("[compattazione-auto] non riuscita:", e?.message || e))
+      .finally(() => {
+        compattazioneAutoInCorso = false;
+        broadcast("status", { compacting: false });
+        broadcast("state", getState());
+      });
+  } catch (e) {
+    console.warn("[compattazione-auto] errore ignorato:", e?.message || e);
+  }
+}
+
 const resourceLoader = new DefaultResourceLoader({
   cwd: cwd(),
   agentDir: getAgentDir(),
@@ -1838,6 +1933,9 @@ const resourceLoader = new DefaultResourceLoader({
   additionalSkillPaths: [SKILLS_DIR],
   extensionFactories: [
     ...(CONTROLLO_OFF ? [] : [CONTROLLO_TURNO]),
+    ...(EDITING_OFF ? [] : [CONTEXT_EDITING]),
+    CONTESTO_EXT,
+    MCP_EXT,
     MEDIA_GUARD_EXT,
     BROWSER_EXT,
     MEMORIA_EXT,
@@ -3081,6 +3179,7 @@ function turnoFine() {
     void fs
       .appendFile(TURNI_FILE, JSON.stringify(riga) + "\n")
       .catch((e) => console.error("[turni] riga non scritta:", e?.message ?? e));
+    ultimoTurno = riga;
     broadcast("turno", riga);
   } catch (err) {
     console.error("[turni] telemetria del turno non calcolabile:", err?.message ?? err);
@@ -3427,6 +3526,8 @@ function handleSessionEvent(event) {
       }
     }
     turnoFine();
+    // Compattazione automatica: si guarda a turno finito, quando la sessione e' in quiete.
+    setTimeout(forseCompattaAutomatico, 1200);
     // Skill cambiate mentre l'agente lavorava: la ricarica era stata rinviata.
     if (skillsReloadPending) {
       skillsReloadPending = false;

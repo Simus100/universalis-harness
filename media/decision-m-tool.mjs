@@ -18,6 +18,7 @@
  * Confine del modulo: qui c'è solo il contratto verso il modello e la formattazione della
  * risposta. Il ciclo di vita del processo sta in media/decision-m-service.mjs.
  */
+import { STRICT_SAMPLING } from "./tool-strict.mjs";
 
 /** Latenza dichiarata misurata su questa macchina: entra nelle descrizioni, non va inventata. */
 const LATENZA_BREVE = "~12 s per richiesta su uno stato breve (~350 caratteri, 3 domande)";
@@ -268,6 +269,7 @@ export function createDecisionMExtension({ service, log = (m) => console.log(m) 
       "`action=\"status\"` è gratuito: usalo se non sai se il servizio è acceso prima di chiedere o di spegnere.",
     ],
     parameters: SERVICE_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(toolCallId, params, _signal, _onUpdate, _ctx) {
       const action = String(params?.action || "").toLowerCase();
       try {

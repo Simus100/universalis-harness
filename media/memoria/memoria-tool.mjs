@@ -28,6 +28,7 @@ import { graphQuery, schedaNodo, datiVista, caricaGrafo } from "./memoria-graph.
 import { leggiWiki } from "./memoria-wiki.mjs";
 import { annotaEpisodio, elencaEpisodi } from "./memoria-episodio.mjs";
 import { ricostruisci, aggiornaDopoSessione } from "./memoria-build.mjs";
+import { STRICT_SAMPLING } from "../tool-strict.mjs";
 
 const DEBOUNCE_MS = 4000;
 
@@ -144,6 +145,7 @@ export function createMemoriaExtension({ log = () => {}, radice = ROOT } = {}) {
         promptSnippet: "memoria_cerca: frammenti pertinenti dalla memoria (episodi, decisioni, documenti) con giudizio di confidenza.",
         promptGuidelines: ["Gli episodi passati non sono nei file: prima di dire che qualcosa non esiste, cerca qui."],
         parameters: CERCA_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
         async execute(_id, params) {
           const query = String(params?.query || "").trim();
           if (!query) return errore("manca la query da cercare");
@@ -163,6 +165,7 @@ export function createMemoriaExtension({ log = () => {}, radice = ROOT } = {}) {
         promptSnippet: "memoria_grafo: naviga la memoria come grafo (struttura, non testo). L'accesso più economico: usalo per primo.",
         promptGuidelines: ["Usalo per primo: orientarsi sul grafo costa un quarto di una ricerca, e spesso basta."],
         parameters: GRAFO_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
         async execute(_id, params) {
           const azione = String(params?.azione || "cerca").toLowerCase();
           try {
@@ -217,6 +220,7 @@ export function createMemoriaExtension({ log = () => {}, radice = ROOT } = {}) {
         promptSnippet: "memoria_wiki: la pagina di UN nodo (episodio o artefatto) con i suoi collegamenti. Dopo aver individuato il nodo col grafo.",
         promptGuidelines: ["Una pagina sola, dopo che il grafo ha detto quale: aprire a caso costa più di quanto renda."],
         parameters: WIKI_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
         async execute(_id, params) {
           const rif = String(params?.nodo || "").trim();
           if (!rif) return errore("manca il nodo");
@@ -232,6 +236,7 @@ export function createMemoriaExtension({ log = () => {}, radice = ROOT } = {}) {
         promptSnippet: "memoria_episodio: registra nella memoria la decisione presa e il perché (una riga). Il resto dell'episodio è automatico.",
         promptGuidelines: ["Il perché è la parte che nessun file contiene: scrivila. Una strada inutile si registra con esito=\"vicolo-cieco\"."],
         parameters: EPISODIO_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
         async execute(_id, params, _signal, _onUpdate, ctx) {
           const decisione = String(params?.decisione || "").trim();
           if (!decisione) return errore("manca la decisione");

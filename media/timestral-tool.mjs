@@ -16,6 +16,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { analizza, GRANULARITA } from "./timestral-client.mjs";
 import { join } from "node:path";
+import { STRICT_SAMPLING } from "./tool-strict.mjs";
 
 const RAM = "471 MB con il modello da 28M caricato, 35 MB a vuoto";
 const LATENZA = "~0,1 s per una serie da 1000 punti; la prima richiesta dopo lo scarico ~3 s";
@@ -206,6 +207,7 @@ export function createTimestralExtension({ client, mediaDir, log = (m) => consol
       "Se il servizio non risponde non è un guasto della feature: è il processo `timestral.service` spento. Dillo all'utente con il comando per accenderlo, e non riprovare a vuoto.",
     ],
     parameters: FORECAST_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(_id, params, _signal, _onUpdate, _ctx) {
       const t0 = Date.now();
       try {
@@ -344,6 +346,7 @@ export function createTimestralExtension({ client, mediaDir, log = (m) => consol
       "Se i punti sono meno di ~50, avvisa l'utente che la previsione sarà indicativa; se sono meno di 8, non importare e chiedi altri dati.",
     ],
     parameters: IMPORT_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(_id, params) {
       try {
         if (!client.prefs.enabled) {
@@ -391,6 +394,7 @@ export function createTimestralExtension({ client, mediaDir, log = (m) => consol
       "Guarda il passo delle serie: se i dati sono molto più fini della domanda (ore contro settimane), la risposta giusta è aggregare con `granularita`, non chiedere centinaia di passi.",
     ],
     parameters: SERIES_PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(_id, params, _ctx) {
       const azione = String(params?.azione || "elenco").toLowerCase();
       const st = await client.status();

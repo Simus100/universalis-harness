@@ -20,6 +20,7 @@ import {
   stimaCostoImmagine,
 } from "./providers.mjs";
 import { leggiRiferimento, leggiPrefs, registra, salvaImmagine } from "./immagini.mjs";
+import { STRICT_SAMPLING } from "./tool-strict.mjs";
 
 const CATALOGO = MODELLI_IMMAGINE.map((m) => `\`${m.id}\` (${m.nome}: ${m.nota})`).join("; ");
 
@@ -76,6 +77,7 @@ export function createImmaginiExtension({ mediaDir, rootDir, prefs, log = (m) =>
       "Mostra sempre il risultato con il blocco ```img e riporta il percorso del file.",
     ],
     parameters: PARAMETERS,
+        constrainedSampling: STRICT_SAMPLING,
     async execute(_id, params) {
       const t0 = Date.now();
       const root = rootDir();

@@ -614,14 +614,46 @@ export function diagnosi(indice, query, classifica) {
 }
 
 /** Ricerca, deduplicata per file (il secondo frammento dello stesso file aggiunge poco). */
+/* Memoria semantica: importato qui; se l'indice degli embedding non c'e' (o l'API non risponde)
+   le funzioni degradano a [] e la ricerca resta quella del BM25. */
+import { cercaSemantica, statoEmbedding } from "./memoria-embedding.mjs";
+
 export async function cerca(query, { limite = 12, ambito = null, perFileUnico = true } = {}) {
   const indice = await caricaIndice();
   if (!indice) return { risultati: [], diagnosi: null, indice_assente: true };
   const grezza = cercaBM25(indice, query, 60);
-  const diag = diagnosi(indice, query, grezza);
+  // ---- memoria ibrida: BM25 + semantica (degrada in silenzio se non c'e' l'indice) ----
+  let classifica = grezza;
+  let perSignificato = false;
+  try {
+    const sem = await cercaSemantica(indice, query, 30);
+    if (sem.length && !grezza.length) {
+      // nessuna corrispondenza lessicale: e' il caso in cui il significato salva la ricerca
+      const max = sem[0][1] || 1;
+      classifica = sem.map(([i, s]) => [i, Math.round((s / max) * 1000) / 1000]);
+      perSignificato = true;
+    } else if (sem.length) {
+      // il lessico ha gia' risposto: la semantica aggiunge SOLO i frammenti che il BM25 non vede,
+      // con un punteggio proporzionato al migliore BM25 (al massimo la meta'), cosi' la soglia
+      // di pertinenza di `pacchetto` (45% del migliore) continua a funzionare come prima
+      const vistiBm = new Set(grezza.map(([i]) => i));
+      const max = sem[0][1] || 1;
+      const migliore = grezza[0][1] || 1;
+      const extra = [];
+      for (const [i, s] of sem) {
+        if (vistiBm.has(i)) continue;
+        extra.push([i, migliore * 0.5 * (s / max)]);
+      }
+      if (extra.length) classifica = [...grezza, ...extra].sort((a, b) => b[1] - a[1]);
+    }
+  } catch {
+    classifica = grezza;
+  }
+  const diag = diagnosi(indice, query, grezza.length ? grezza : classifica);
+  if (perSignificato) diag.metodo = "semantica";
   const visti = new Set();
   const risultati = [];
-  for (const [docId, punteggio] of grezza) {
+  for (const [docId, punteggio] of classifica) {
     const f = indice.frammenti[docId];
     if (!f) continue;
     if (ambito && f.ambito !== ambito) continue;
@@ -638,7 +670,7 @@ export async function cerca(query, { limite = 12, ambito = null, perFileUnico = 
     });
     if (risultati.length >= limite) break;
   }
-  return { risultati, diagnosi: diag, indice_assente: false, generato: indice.generato, n_frammenti: indice.n_frammenti };
+  return { risultati, diagnosi: diag, indice_assente: false, generato: indice.generato, n_frammenti: indice.n_frammenti, per_significato: perSignificato };
 }
 
 /**
@@ -728,5 +760,6 @@ export async function statoMemoria() {
     da_aggiornare: daAggiornare,
     episodi: episodi.length,
     oggi: oggi(),
+    embedding: await statoEmbedding().catch(() => ({ presente: false })),
   };
 }
