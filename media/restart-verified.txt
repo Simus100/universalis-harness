@@ -1,6 +1,6 @@
-verifica live del servizio pi-dashboard — 2026-10-05T17:08:19+02:00
-processo: vecchio pid 249436 -> nuovo pid 256901 (active)
+verifica live del servizio pi-dashboard — 2026-12-15T20:13:32+01:00
+processo: vecchio pid 25339 -> nuovo pid 1782590 (active)
 versione in esecuzione: dashboard-2026-09-27.1
 endpoint nuovi: abort, messages/edit, messages/regenerate, sessions/search, sessions/export,
                 search/files, manifest.webmanifest, sw.js, icon-192.png, auth in /api/state
-controlli: 40 ok, 4 falliti  (dettaglio in media/last-restart.log)
+controlli: 39 ok, 5 falliti  (dettaglio in media/last-restart.log)

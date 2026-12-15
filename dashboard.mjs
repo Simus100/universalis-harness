@@ -68,6 +68,7 @@ import {
   etichettaModello,
   isChatModel,
   modelloImmagine,
+  modelloUtilizzabile,
   ordinaModelli,
   stimaCostoImmagine,
 } from "./media/providers.mjs";
@@ -1747,6 +1748,15 @@ function conNotaProgetto(testo) {
  * possa decidere da se' quando compattare (tool `contesto`). Sta in CODA e non nel prefisso:
  * il prefisso deve restare identico per non rompere la cache.
  */
+/** Vero se il modello attivo gira su un abbonamento (OAuth con `isSubscription`): il costo non è denaro. */
+function providerInAbbonamento() {
+  try {
+    return modelRuntime?.isUsingSubscription?.(model?.provider) === true;
+  } catch {
+    return false;
+  }
+}
+
 function rigaBudget() {
   try {
     if (!session) return "";
@@ -1755,7 +1765,11 @@ function rigaBudget() {
     if (!l || !fin) return "";
     const parti = [`contesto ${l.totale} token (${l.percento}% della finestra da ${fin})`];
     if (ultimoTurno && Number.isFinite(ultimoTurno.ms)) {
-      parti.push(`ultimo turno ${Math.round(ultimoTurno.ms / 1000)} s, ${Number(ultimoTurno.cost || 0).toFixed(4)} $`);
+      // Con un abbonamento (OAuth ChatGPT) i prezzi di catalogo NON sono denaro speso: dirlo.
+      const abbonamento = providerInAbbonamento();
+      parti.push(
+        `ultimo turno ${Math.round(ultimoTurno.ms / 1000)} s, ${abbonamento ? "abbonamento (nessun costo a consumo)" : `${Number(ultimoTurno.cost || 0).toFixed(4)} $`}`,
+      );
     }
     if (l.percento >= 60) parti.push("oltre il 60%: valuta contesto{azione:\"compatta\"}");
     return `[budget] ${parti.join(" · ")}`;
@@ -3565,7 +3579,10 @@ function availableModels() {
     const snap = modelRuntime.getAvailableSnapshot?.() || [];
     // SOLO modelli da chat: il catalogo mescola immagini, TTS, live e embedding, e scegliere
     // uno di quelli in barra romperebbe la sessione in modo difficile da capire.
-    list = snap.filter(isChatModel).map((m) => ({ id: m.id, provider: m.provider, label: etichettaModello(m) }));
+    list = snap
+      .filter(isChatModel)
+      .filter(modelloUtilizzabile)
+      .map((m) => ({ id: m.id, provider: m.provider, label: etichettaModello(m) }));
   } catch {
     /* fallback sotto */
   }

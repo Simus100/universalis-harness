@@ -131,6 +131,21 @@ export function isChatModel(m) {
 }
 
 /**
+ * Modelli del provider `openai-codex` (accesso con abbonamento ChatGPT via OAuth) che il backend
+ * accetta DAVVERO con un account ChatGPT: gli altri id del catalogo del runtime rispondono
+ * «The '<id>' model is not supported when using Codex with a ChatGPT account».
+ * Verificati uno per uno il 22/12/2026 con una chiamata minima sull'account dell'istanza.
+ */
+export const OPENAI_CODEX_AMMESSI = new Set(["gpt-5.6-luna", "gpt-5.6-terra", "gpt-6-luna"]);
+
+/** Vero se il modello si può usare con le credenziali configurate (non solo presente in catalogo). */
+export function modelloUtilizzabile(m) {
+  if (!m) return false;
+  if (m.provider === "openai-codex") return OPENAI_CODEX_AMMESSI.has(String(m.id));
+  return true;
+}
+
+/**
  * Ordine del selettore: prima i modelli del provider attivo (chi sta lavorando non deve
  * cercarsi il proprio modello), poi i provider in ordine di importanza, e dentro ogni
  * provider i modelli «consigliati» prima dei legacy.

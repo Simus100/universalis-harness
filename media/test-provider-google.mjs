@@ -24,6 +24,8 @@ import {
   ordinaModelli,
   stimaCostoImmagine,
   configGoogle,
+  OPENAI_CODEX_AMMESSI,
+  modelloUtilizzabile,
 } from "./providers.mjs";
 import { perGoogle, costruisciInput } from "./gemini-decision-tool.mjs";
 import { estensionePer, mimeImmagine, slug } from "./immagini.mjs";
@@ -140,4 +142,17 @@ test("il formato si riconosce dai byte, non dall'estensione", () => {
   assert.equal(mimeImmagine(Buffer.from("non è un'immagine")), null);
   assert.equal(estensionePer("image/jpeg"), ".jpg");
   assert.equal(estensionePer("sconosciuto"), ".png");
+});
+
+test("del provider Codex si mostrano solo i modelli che l'account ChatGPT accetta", () => {
+  // Il catalogo del runtime ne elenca 11; con un account ChatGPT (piano Go compreso) il backend
+  // ne serve 3 e agli altri risponde «not supported when using Codex with a ChatGPT account».
+  assert.ok(OPENAI_CODEX_AMMESSI.size >= 1);
+  for (const id of OPENAI_CODEX_AMMESSI) {
+    assert.equal(modelloUtilizzabile({ id, provider: "openai-codex" }), true, id);
+  }
+  assert.equal(modelloUtilizzabile({ id: "gpt-5.4", provider: "openai-codex" }), false);
+  // Gli altri provider non vengono toccati da questa regola.
+  assert.equal(modelloUtilizzabile({ id: "deepseek-flash", provider: "deepseek" }), true);
+  assert.equal(modelloUtilizzabile(null), false);
 });
