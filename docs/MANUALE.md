@@ -613,6 +613,9 @@ esce dalla macchina (nessun servizio cloud, nessuna chiave, nessun costo a consu
 
 - **In chat**: sotto ogni risposta dell'assistente c'è **🔊 ascolta**. Si apre una barra con ▶/⏸,
   posizione, tempo, **voce** e **velocità**; il contesto della risposta resta sotto gli occhi.
+  Accanto c'è **⤓ scarica**: salva la traccia come file audio (`risposta-<codice>.mp3`) puntando
+  direttamente alla copia in cache, senza crearne un'altra. Compare solo quando la sintesi è
+  pronta: prima non c'è niente di sensato da scaricare.
 - **Un capitolo**: nel file manager ogni file `.md`/`.markdown`/`.txt` ha il pulsantino **🎧**
   (e la card del file in chat ha **🎧 leggi**). Si apre il **lettore a schermo intero**: il testo
   (quello che si sente, già ripulito da asterischi, tabelle e blocchi di codice) paragrafo per

@@ -629,6 +629,13 @@ check(
 );
 check("le preferenze voce/velocità sono su disco", /TTS_PREFS_FILE/.test(mjs));
 check("il player in chat esiste ed è agganciato ai messaggi", /function ttsPlayerInline/.test(html) && /🔊 ascolta/.test(html));
+check(
+  "il player in chat offre il download della traccia (link diretto, nessuna copia)",
+  /class="ttsdl"[^>]*download/.test(html) &&
+    /ui\.dl\.href = manifest\.url/.test(html) &&
+    /function ttsNomeDownload/.test(html) &&
+    /if \(ui\.dl\) ui\.dl\.hidden = true/.test(html),
+);
 check("il lettore a schermo intero esiste", /id="ttsViewer"/.test(html) && /function ttsApriLettore/.test(html));
 check("il paragrafo in ascolto si evidenzia e si può cliccare", /\.ttspar\.on/.test(html) && /ttsEvidenzia/.test(html));
 check("i file .md hanno il pulsantino di lettura nel file manager", /function ttsPulsantino/.test(html) && /isTestoLeggibile/.test(html));

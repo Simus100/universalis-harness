@@ -1404,6 +1404,14 @@ footer {
 }
 .ttsbar .ttsplay:hover { border-color: var(--accent); color: var(--accent); }
 .ttsbar .ttsplay:disabled { opacity: .5; cursor: default; }
+.ttsbar .ttsdl {
+  border: 1px solid var(--border); background: var(--panel-3); color: var(--dim);
+  min-width: 32px; min-height: 32px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none; font-size: var(--fs-md);
+}
+.ttsbar .ttsdl:hover { border-color: var(--accent); color: var(--accent); }
+.ttsbar .ttsdl[hidden] { display: none; }
 .ttsseek { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); height: 20px; }
 .ttsbar .ttstime { font-size: var(--fs-sm); color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ttsbar select {
@@ -9978,6 +9986,18 @@ function ttsTempo(s) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+/** Nome del file da scaricare: titolo leggibile, codice breve della traccia, estensione vera. */
+function ttsNomeDownload(manifest, titolo) {
+  const base = String(titolo || "lettura")
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[^\w\u00C0-\u024F .-]+/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .toLowerCase() || "lettura";
+  const est = (/\.[a-z0-9]+$/i.exec(String(manifest?.audio || "")) || [".mp3"])[0];
+  return `${base}-${String(manifest?.id || "").slice(0, 6)}${est}`;
+}
+
 /** Voci e preferenze dal server: una lettura sola, poi restano in memoria. */
 async function ttsCarica(force) {
   if (ttsVociCache && !force) return { voci: ttsVociCache, prefs: ttsPrefs };
@@ -10125,6 +10145,7 @@ function ttsPlayerInline(contenitore, { testo, titolo = "risposta" }) {
     '<span class="ttstime">0:00 / 0:00</span>' +
     `<select class="ttsvoce" title="Voce" aria-label="Voce">${ttsOpzioniVoci(ttsPrefs.voce)}</select>` +
     `<select class="ttsvel" title="Velocità di lettura" aria-label="Velocità">${ttsMenuVelocita(ttsPrefs.velocita)}</select>` +
+    '<a class="ttsdl" hidden download title="Scarica l&apos;audio di questa risposta" aria-label="Scarica l&apos;audio">⤓</a>' +
     '<span class="ttsstato">preparo la voce…</span>';
   contenitore.appendChild(bar);
 
@@ -10138,6 +10159,7 @@ function ttsPlayerInline(contenitore, { testo, titolo = "risposta" }) {
     stato: bar.querySelector(".ttsstato"),
     voce: bar.querySelector(".ttsvoce"),
     vel: bar.querySelector(".ttsvel"),
+    dl: bar.querySelector(".ttsdl"),
     manifest: null,
     sorgente: { testo, titolo },
     fermo: false,
@@ -10169,6 +10191,9 @@ async function ttsRicarica(ui) {
   ui.play.disabled = true;
   ui.manifest = null;
   ui.bar.dataset.stato = "attesa";
+  // niente scaricabile finché la traccia nuova non è pronta: il link della voce precedente
+  // punterebbe a un audio che non è quello che si sta per ascoltare
+  if (ui.dl) ui.dl.hidden = true;
   const manifest = await ttsGenera({
     ...ui.sorgente,
     voce: ttsPrefs.voce,
@@ -10200,6 +10225,14 @@ function ttsMontalo(ui, manifest, { paragrafi = false } = {}) {
   // il lettore a schermo intero non ha barra di avanzamento né contatore (li mostra la sua barra
   // in alto): solo il player compatto in chat li ha, quindi si aggiornano se ci sono
   if (ui.tempo) ui.tempo.textContent = `0:00 / ${ttsTempo(manifest.durata)}`;
+  // Scarica: si punta DIRETTAMENTE alla traccia in cache (`download` su stessa origine la salva
+  // col nome dato). Niente copia in media/audio e niente chiamata a /api/tts/export: quella
+  // esiste per il lettore a schermo intero, che vuole un file suo con un nome scelto.
+  if (ui.dl) {
+    ui.dl.href = manifest.url;
+    ui.dl.download = ttsNomeDownload(manifest, ui.sorgente?.titolo);
+    ui.dl.hidden = false;
+  }
   if (paragrafi) ttsDisegnaParagrafi(ui);
 }
 
