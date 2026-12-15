@@ -1,5 +1,5 @@
-verifica live del servizio pi-dashboard — 2026-12-15T20:13:32+01:00
-processo: vecchio pid 25339 -> nuovo pid 1782590 (active)
+verifica live del servizio pi-dashboard — 2026-12-15T20:50:29+01:00
+processo: vecchio pid 1782590 -> nuovo pid 1812272 (active)
 versione in esecuzione: dashboard-2026-09-27.1
 endpoint nuovi: abort, messages/edit, messages/regenerate, sessions/search, sessions/export,
                 search/files, manifest.webmanifest, sw.js, icon-192.png, auth in /api/state

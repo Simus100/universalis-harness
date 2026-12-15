@@ -10111,6 +10111,10 @@ function ttsFerma() {
  */
 function ttsPlayerInline(contenitore, { testo, titolo = "risposta" }) {
   ttsFerma();
+  // `ttsFerma()` nasconde il contenitore del player che sta chiudendo: se è PROPRIO questo
+  // (si è cliccato «ascolta» due volte sullo stesso messaggio) la barra appena creata resterebbe
+  // invisibile e l'audio muto. Il contenitore si riapre DOPO aver fermato il vecchio player.
+  contenitore.hidden = false;
   contenitore.innerHTML = "";
   const bar = document.createElement("div");
   bar.className = "ttsbar";
