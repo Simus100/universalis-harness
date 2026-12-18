@@ -650,7 +650,7 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   // navigazione (margini 49 px a sinistra e 49 a destra misurati a 390, 0 di scarto fra loro).
   // Serve anche annullare il `.tools { width: 100% }` preesistente, che altrimenti teneva il
   // gruppo incollato a sinistra dentro un contenitore largo tutta la riga.
-  assert(/\.hrow-2 \{ flex-wrap: wrap; justify-content: flex-start;/.test(html), "la riga 2 non va a capo in due fasce");
+  assert(/\.hrow-2 \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) auto;/.test(html), "la riga 2 non è la griglia 2×2 (scelta dall'utente)");
   assert(/\.hrow-2 \.tools \{ display: contents; \}/.test(html), "i figli dei tools non tornano figli della riga (niente due fasce)");
   return "2 righe · pill integre · statistiche visibili · riga 2 centrata · thinking su /think";
 });
