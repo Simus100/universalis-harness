@@ -95,6 +95,29 @@ decisione → obiettivo → artefatto), angolo = progetto, raggio = centralità.
   una sessione senza essere stato scritto;
 - `memoria_grafo` con `azione: "stato"` dà gli stessi numeri in forma testuale, ed è gratuito.
 
+## Guardare la PROIEZIONE: la somiglianza, non le relazioni
+
+Il grafo dice **chi tocca cosa** (relazioni esplicite). Non dice che due episodi parlano della stessa
+cosa con parole diverse: per quello c'è la **proiezione** (scheda Memoria → pulsante «proiezione»,
+stile TensorFlow Projector).
+
+Ogni punto è un frammento dell'indice; la distanza sullo schermo è la somiglianza di significato
+(embedding → PCA → t-SNE), il colore è l'ambito (episodio, skill, media, codice, harness).
+
+- **isole separate** = gruppi di contenuto coerente; un'isola **impura** (colori mescolati) = quell'ambito
+  parla di cose diverse da sé stesso;
+- **isola tutta di un colore solo** e molto densa = un tema che occupa la memoria (oggi: le skill);
+- cliccando un punto si leggono i **vicini per significato** (coseno fra embedding) — è il modo più
+diretto per rispondere a «cos'altro abbiamo scritto su questo»;
+- la proiezione si **ricalcola** dal pulsante (o con `node media/memoria/memoria-proiezione-cli.mjs`):
+  costa ~1 minuto ed è derivata (non si versiona). Se è vecchia compare «da ricalcolare».
+
+Per l'agente la stessa somiglianza è servita da `GET /api/memoria/simili?id=<frammento>&k=12`
+(per domanda: `?q=...`), che degrada a vuoto senza chiave Gemini come la ricerca semantica.
+
+La stessa lettura è disponibile come pagina autonoma: `/memoria/proiezione` (dati e codice
+incorporati: si apre offline).
+
 ## Cosa non fare
 
 - Non indicizzare `sessions/`, `backups/`, `.env`: la memoria non contiene segreti, e i percorsi

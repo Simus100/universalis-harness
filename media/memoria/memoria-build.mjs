@@ -22,8 +22,8 @@ import { buildWiki } from "./memoria-wiki.mjs";
  * Ricostruisce la memoria. Ogni passo è isolato: un errore non impedisce gli altri e finisce
  * nel campo `errori` del risultato (che il chiamante deve mostrare, non ignorare).
  */
-export async function ricostruisci({ forza = false, silenzioso = true, atlante = false, passi = {} } = {}) {
-  const esito = { iniziato: new Date().toISOString(), indice: null, grafo: null, wiki: null, atlante: null, errori: [] };
+export async function ricostruisci({ forza = false, silenzioso = true, atlante = false, proiezione = false, passi = {} } = {}) {
+  const esito = { iniziato: new Date().toISOString(), indice: null, grafo: null, wiki: null, atlante: null, proiezione: null, errori: [] };
   const fare = { indice: true, grafo: true, wiki: true, ...passi };
 
   if (fare.indice) {
@@ -53,6 +53,19 @@ export async function ricostruisci({ forza = false, silenzioso = true, atlante =
       esito.atlante = await scriviAtlante({ silenzioso });
     } catch (e) {
       esito.errori.push(`atlante: ${e?.message || e}`);
+    }
+  }
+  // La proiezione (PCA + t-SNE) costa ~1 minuto la prima volta e zero se la cache è valida:
+  // si fa solo quando chiesto. Se l'indice è cresciuto ma i vettori non sono stati rifatti, la
+  // proiezione resta valida (firma dei vettori) e lo dichiara.
+  if (proiezione) {
+    try {
+      const { proiezione: calcola } = await import("./memoria-proiezione.mjs");
+      const { scriviProiezione } = await import("./memoria-proiezione-html.mjs");
+      const p = await calcola({ forza, progresso: silenzioso ? undefined : undefined });
+      esito.proiezione = p.ok ? await scriviProiezione({ silenzioso }) : { ok: false, motivo: p.motivo };
+    } catch (e) {
+      esito.errori.push(`proiezione: ${e?.message || e}`);
     }
   }
   esito.finito = new Date().toISOString();

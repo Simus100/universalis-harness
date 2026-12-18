@@ -45,6 +45,7 @@ import { datiVista as memoriaVista, graphQuery as memoriaGraphQuery, schedaNodo 
 import { leggiWiki as memoriaWiki, linkRotti as memoriaLinkRotti } from "./media/memoria/memoria-wiki.mjs";
 import { ricostruisci as memoriaRicostruisci, aggiornaDopoSessione as memoriaArchiviaSessione } from "./media/memoria/memoria-build.mjs";
 import { pacchetto as memoriaPacchetto, statoMemoria as memoriaStato, indiceDaAggiornare as memoriaIndiceDaAggiornare } from "./media/memoria/memoria-index.mjs";
+import { proiezione as memoriaProiezione, statoProiezione as memoriaStatoProiezione, similiA as memoriaSimili } from "./media/memoria/memoria-proiezione.mjs";
 import { createDecisionMService } from "./media/decision-m-service.mjs";
 import { analizza as analizzaTimestral, createTimestralClient, GRANULARITA as TIMESTRAL_GRANULARITA, parseCsv as parseTimestralCsv, SIZES as TIMESTRAL_TAGLIE } from "./media/timestral-client.mjs";
 import { createTimestralExtension } from "./media/timestral-tool.mjs";
@@ -2351,6 +2352,18 @@ function atlanteFresco() {
     return scriviAtlante({ silenzioso: true });
   });
   return codaAtlante;
+}
+
+/** Come l'atlante: la proiezione si genera in una coda, così due richieste insieme non la
+ * scrivono in parallelo. Calcola la proiezione (PCA + t-SNE) se la cache non è valida, poi
+ * incide dati e codice in proiezione.html. */
+let codaProiezione = Promise.resolve();
+function proiezioneFresco() {
+  codaProiezione = codaProiezione.catch(() => {}).then(async () => {
+    const { scriviProiezione } = await import("./media/memoria/memoria-proiezione-html.mjs");
+    return scriviProiezione({ silenzioso: true });
+  });
+  return codaProiezione;
 }
 
 /** Passa a un'altra sessione (nuova o esistente). */
@@ -5476,6 +5489,15 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Il modulo del disegno della proiezione (nuvola di punti, stile TensorFlow Projector).
+    if (req.method === "GET" && url.pathname === "/memoria/proiezione-vista.mjs") {
+      return sendFile(res, join(__dirname, "media", "memoria", "proiezione-vista.mjs"), {
+        mime: "text/javascript; charset=utf-8",
+        noStore: true,
+        headers: { "X-Content-Type-Options": "nosniff" },
+      });
+    }
+
     // L'atlante come pagina autonoma: si apre in una scheda, si scarica, funziona offline
     // (dati e codice incorporati). Se non è mai stato generato, lo si genera adesso.
     if (req.method === "GET" && url.pathname === "/memoria") {
@@ -5503,12 +5525,61 @@ const server = http.createServer(async (req, res) => {
       return sendFile(res, file, { mime: "text/html; charset=utf-8", noStore: true });
     }
 
+    // La proiezione come pagina autonoma (dati e codice incorporati: si apre offline).
+    // Si rigenera quando la cache della proiezione è più recente di lei (o quando manca).
+    if (req.method === "GET" && url.pathname === "/memoria/proiezione") {
+      const file = join(__dirname, "media", "memoria", "proiezione.html");
+      const cache = join(__dirname, "media", "memoria", "proiezione.json");
+      let daGenerare = true;
+      try {
+        const [html, c] = await Promise.all([fs.stat(file), fs.stat(cache)]);
+        daGenerare = html.mtimeMs < c.mtimeMs;
+      } catch {
+        daGenerare = true;
+      }
+      if (daGenerare && existsSync(cache)) {
+        try {
+          await proiezioneFresco();
+        } catch (e) {
+          if (!existsSync(file)) return json(res, 503, { error: `proiezione non generabile: ${e?.message || e}` });
+        }
+      }
+      if (!existsSync(file)) return json(res, 404, { error: "proiezione assente: esegui node media/memoria/memoria-proiezione-cli.mjs" });
+      return sendFile(res, file, { mime: "text/html; charset=utf-8", noStore: true });
+    }
+
     if (req.method === "GET" && url.pathname === "/api/memoria") {
-      const [stato, vista] = await Promise.all([
+      const [stato, vista, proiezione] = await Promise.all([
         memoriaStato().catch((e) => ({ errore: String(e?.message || e) })),
         memoriaVista().catch((e) => ({ esiste: false, errore: String(e?.message || e) })),
+        memoriaStatoProiezione().catch((e) => ({ presente: false, errore: String(e?.message || e) })),
       ]);
-      return json(res, 200, { stato, vista, link_rotti: vista?.esiste ? await memoriaLinkRotti().catch(() => []) : [] });
+      return json(res, 200, { stato, vista, proiezione, link_rotti: vista?.esiste ? await memoriaLinkRotti().catch(() => []) : [] });
+    }
+
+    // La proiezione (nuvola di punti): i dati vengono dalla CACHE su disco, non si ricalcola
+    // qui (PCA + t-SNE sui 6.000 punti chiedono decine di secondi: non si fanno in una GET).
+    // Se la cache non c'è o è vecchia, la risposta lo DICE (`ok:false` + `motivo`).
+    if (req.method === "GET" && url.pathname === "/api/memoria/proiezione") {
+      const r = await memoriaProiezione({ forza: false, soloLettura: true }).catch((e) => ({ ok: false, motivo: String(e?.message || e) }));
+      return json(res, r.ok ? 200 : 200, r);
+    }
+
+    // Calcolo su richiesta: la proiezione (PCA + t-SNE) si può ricalcolare a mano dal pulsante.
+    if (req.method === "POST" && url.pathname === "/api/memoria/proiezione/calcola") {
+      const r = await memoriaProiezione({ forza: true }).catch((e) => ({ ok: false, motivo: String(e?.message || e) }));
+      if (r.ok) proiezioneFresco().catch(() => {});
+      return json(res, r.ok ? 200 : 500, { ok: !!r.ok, n: r.n, totale: r.totale, motivo: r.motivo, metodo: r.metodo });
+    }
+
+    // Vicini per significato di un frammento (`id`) o di una domanda (`q`).
+    if (req.method === "GET" && url.pathname === "/api/memoria/simili") {
+      const id = url.searchParams.get("id");
+      const q = (url.searchParams.get("q") || "").trim();
+      if ((id === null || id === "") && !q) return json(res, 400, { error: "manca id oppure q" });
+      const k = Math.min(30, Math.max(1, Number(url.searchParams.get("k")) || 12));
+      const lista = await memoriaSimili({ id: id !== null && id !== "" ? id : null, query: q || null, limite: k }).catch(() => []);
+      return json(res, 200, lista);
     }
 
     if (req.method === "GET" && url.pathname === "/api/memoria/cerca") {

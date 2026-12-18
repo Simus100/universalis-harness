@@ -185,12 +185,37 @@ Tasti, in entrambe: `M` mappa/orbita, `L` lente (solo il vicinato del nodo scelt
 Serve a **vedere i buchi**: fascia Decisione vuota = si lavora senza registrare il perché; colonna
 vuota = un progetto che non produce memoria; nodi isolati = artefatti senza contesto.
 
+## La proiezione: la somiglianza, non le relazioni
+
+Il grafo mostra **chi tocca cosa** (relazioni esplicite, nate da fatti verificabili). Non mostra che
+due episodi parlano della stessa cosa con parole diverse. La **proiezione** (nella scheda Memoria, pulsante
+«proiezione») porta i frammenti in uno spazio 2D/3D dove **vicino = simile**: come fa TensorFlow
+Projector con i propri embedding.
+
+- **Come si calcola**: 256 dimensioni → **PCA** (lineare, deterministica) → **t-SNE** (non lineare, gli
+  «isolotti»). L'attrazione è sparsa sui k vicini; la repulsione è Barnes-Hut su quadtree (O(n log n)):
+  con la sola repulsione sparsa i vicini preservati erano l'11%, con Barnes-Hut il 91% (sintetico,
+misurato). Deterministico: stessi vettori → stessa nuvola.
+- **Cosa si vede**: ogni punto è un frammento; il colore è l'ambito (episodio, skill, media, codice,
+  harness); la distanza è la somiglianza di significato. Cliccando un punto si leggono i **vicini per
+  significato** (coseno fra embedding), con la selezione che accende il vicinato e attenua il resto.
+- **Due modi**: «isolotti» (t-SNE 2D) per trovare, «globale» (PCA 3D in orbita) per la forma d'insieme.
+- **Costo**: è derivata — `proiezione.json` (~1 MB) e `proiezione.html` (pagina autonoma offline),
+  entrambi in `.gitignore` e bloccati dal gate come i dati della memoria. Si ricalcola in ~1 minuto
+  dal pulsante o con `node media/memoria/memoria-proiezione-cli.mjs --forza`; resta valida finché la
+  firma dei vettori non cambia.
+- **API**: `GET /api/memoria/proiezione` (la nuvola dalla cache), `GET /api/memoria/simili?id=…`
+  (o `?q=…`) per i vicini per coseno, `POST /api/memoria/proiezione/calcola` per ricalcolarla.
+
+Limite dichiarato: una proiezione 2D/3D distorce. Misurato sui 6.000 frammenti: ~3 dei 10 vicini in
+proiezione sono anche i 10 più simili per coseno (la PCA 3D ne tiene ~1; il caso è 0,17%).
+
 ## Privacy (la regola non negoziabile)
 
 Il repository è **pubblico** e ogni pubblicazione è permanente. La memoria **non si pubblica mai**:
 
 - `media/memoria/indice.json`, `grafo.json`, `atlante.html`, `wiki/`, `episodi/`, `stato.json`,
-  `dialogo.jsonl`, `sorgenti.json` sono in `.gitignore`;
+  `dialogo.jsonl`, `sorgenti.json`, `proiezione.json`, `proiezione.html` sono in `.gitignore`;
 - il gate di `scripts/sync-fine-lavoro.sh` li blocca **anche con `--forza`**;
 - il **codice** della memoria (`media/memoria/*.mjs`) si pubblica normalmente: è prodotto.
 
@@ -203,6 +228,8 @@ sarebbe come pubblicare l'intero archivio in un file.
 ```bash
 node media/memoria/memoria-build.mjs            # indice + grafo + wiki (incrementale)
 node media/memoria/memoria-build.mjs --forza --atlante --json
+node media/memoria/memoria-embedding-cli.mjs    # embedding (incrementale: solo i testi nuovi/cambiati)
+node media/memoria/memoria-proiezione-cli.mjs --forza   # PCA + t-SNE → proiezione.json (~1 min)
 node media/test-memoria.mjs                     # tutti i test (unità + sistema + rotte)
 node media/test-memoria.mjs --solo-sistema      # salta le unità
 ```
@@ -211,9 +238,17 @@ node media/test-memoria.mjs --solo-sistema      # salta le unità
 
 - **Confidenza ≠ correttezza.** `alta` significa che i termini della domanda sono coperti dal
   corpus, non che quello che c'è scritto sia vero o aggiornato: la fonte e la sua data vanno guardate.
-- **Il lessicale non è semantico.** BM25 trova i termini esatti; «come valuto un dato sporco» non
-  trova «controlli di qualità». Il livello semantico (embedding) è un'aggiunta possibile, con
-  fusione RRF: si farà **dopo** aver misurato quanto il lessicale basta, non prima.
+- **Il lessicale non è semantico, e il semantico non è infallibile.** BM25 trova i termini
+esatti; «come valuto un dato sporco» non trova «controlli di qualità». Il livello semantico
+(embedding `gemini-embedding-001`, 256 dimensioni, fusione per posizione RRF col BM25) c'è ed è
+chiamato a colmare proprio quello: la domanda è trovata per **significato** anche senza le parole
+esatte. Costa però: gli embedding si ricalcolano in modo incrementale — solo i testi nuovi o cambiati,
+riconosciuti dall'hash del testo e non dall'id posizionale del frammento (che cambia a ogni
+ricostruzione dell'indice: prima 6.018 frammenti su 6.050 risultavano «cambiati» per uno shift di un
+chunk, ~0,17 $ a giro). Senza chiave Gemini la ricerca resta il solo BM25.
+- **La proiezione (t-SNE) è una mappa, non un oracolo.** «Vicino sullo schermo» non è garanzia di
+«vicino nel significato»: misurato, ~3 dei 10 vicini in proiezione sono anche i 10 più simili per coseno.
+Il colore è l'ambito, non un giudizio. Vedi la sezione «Proiezione» sotto.
 - **La memoria non è onnisciente**: se una decisione non è stata registrata, non c'è. Il sistema lo
   dice (strato vuoto, nodi isolati) invece di riempire il vuoto.
 - **Costo fisso dei tool**: ~900 token di descrizioni nel system prompt, per quattro tool.

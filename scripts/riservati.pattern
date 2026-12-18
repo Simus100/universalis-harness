@@ -22,7 +22,7 @@
 (^|/)backups/
 node_modules/
 media/uploads/
-media/memoria/(indice|grafo|atlante|stato|dialogo|sorgenti)\.(json|html|jsonl)
+media/memoria/(indice|grafo|atlante|proiezione|stato|dialogo|sorgenti)\.(json|html|jsonl)
 media/memoria/(wiki|episodi)/
 password
 secret

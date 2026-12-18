@@ -250,6 +250,23 @@ nomi leggibili e una lettura in orbita 3D: canvas scritto a mano, zero librerie,
 i **buchi** si vedono (una colonna vuota è un progetto di cui non si registra nulla). I dati non si
 pubblicano mai: il repository è pubblico, la memoria no ([docs/MEMORIA.md](docs/MEMORIA.md)).
 
+**Proiezione — la somiglianza, non le relazioni.** Il grafo dice *chi tocca cosa*; non dice che due
+episodi parlano della stessa cosa con parole diverse. La scheda Memoria ha una seconda lettura, in
+stile TensorFlow Projector: ogni punto è un frammento (6.000+), la **distanza sullo schermo è la
+somiglianza di significato** (embedding Gemini → PCA → t-SNE), il colore è l'ambito (episodio, skill,
+media, codice, harness). Si clicca un punto e si leggono i **vicini per significato** (coseno fra i
+vettori), con evidenziazione del vicinato; si cerca per titolo/file, si accende e si spegne ogni
+ambito, si passa fra «isolotti» (t-SNE 2D) e «globale» (PCA 3D in orbita).
+
+Il metodo è scritto a mano in JavaScript puro (`media/memoria/memoria-proiezione.mjs`: PCA per power
+iteration, t-SNE con attrazione sparsa sui k vicini e repulsione Barnes-Hut su quadtree — perché con
+la sola repulsione sparsa i vicini preservati erano l'11%, con Barnes-Hut il 91%; misurato), è
+**deterministico** (stessi vettori → stessa nuvola) e resta **derivato**: si salva in
+`proiezione.json` (~1 MB, escluso da git) e si ricalcola in ~1 minuto dal pulsante o con
+`node media/memoria/memoria-proiezione-cli.mjs`. La somiglianza è esposta anche come API
+(`/api/memoria/simili?id=…` e `?q=…`) e la proiezione come pagina autonoma offline
+(`/memoria/proiezione`).
+
 ### Servizi locali, accesi a richiesta
 
 | Risorse | Servizi |
@@ -491,6 +508,7 @@ La suite principale attraversa i blocchi elencati sotto; ogni blocco è un file 
 | domande | stati, timeout, validazione, segreti che non devono comparire |
 | API | auth, rate limit progressivo, PWA, ricerca, export, upload, traversal, symlink |
 | funzioni | goal, pianificazioni, skill, browser, contesto |
+| memoria | proiezione: PCA, t-SNE sparso deterministico (vicini preservati), kNN, similarità per coseno, input ostili (NaN, k>n, n=0) e verifica che sola lettura e similarità non scrivano sui file |
 | browser vero | viste che si aprono e tornano, card dei tool, anteprima dei disegni, palette dei comandi, lettore PDF |
 | sicurezza | sanitizzatore SVG, gate dei segreti, hardening degli header |
 
@@ -511,7 +529,7 @@ aprono un browser vero usano Chrome headless e girano sulla stessa macchina, sen
 | pianificazioni | `/crons` `/cron` `/cron-run` `/cron-toggle` `/cron-del` |
 | interfaccia | `/tab` `/skills` `/files` `/clear` |
 
-**78 rotte API**, per area:
+**87 rotte API**, per area:
 
 | Area | Esempi |
 |---|---|
@@ -521,7 +539,7 @@ aprono un browser vero usano Chrome headless e girano sulla stessa macchina, sen
 | progetto | `/api/progetto` |
 | obiettivi e pianificazioni | `/api/goals` `/api/goals/execute` `/api/schedules` `/api/schedules/run` `/api/schedules/log` |
 | skill | `/api/skills` `/api/commands` `/api/resolve-files` |
-| memoria | `/api/memoria` `/api/memoria/grafo` `/api/memoria/nodo` `/api/memoria/cerca` `/api/memoria/ricostruisci` |
+| memoria | `/api/memoria` `/api/memoria/grafo` `/api/memoria/nodo` `/api/memoria/cerca` `/api/memoria/simili` `/api/memoria/proiezione` `/api/memoria/proiezione/calcola` `/api/memoria/ricostruisci` |
 | media | `/api/image` `/api/pdf` `/api/video` |
 | browser | `/api/browser/open` `/api/browser/press` `/api/browser/live` `/api/browser/control` |
 | servizi | `/api/decision_m` `/api/timestral` |
@@ -631,6 +649,13 @@ ruoli e permessi. Nella modalità ospitata non c'è fatturazione automatica.
 probabilità e quantili che **non sono calibrati**: buoni per ordinare e per soglie prudenti, non come
 frequenze esatte. Timestral non conosce notizie né eventi annunciati. La memoria, quando non sa,
 risponde che non sa: «confidenza bassa» è un'informazione, non un difetto da nascondere.
+
+**Limiti della proiezione.** Una mappa 2D/3D è una distorsione: «vicino sullo schermo» non è una
+garanzia di «vicino nel significato». Misurato sui 6.000 frammenti: dei 10 vicini più prossimi in
+proiezione, ~3 sono anche i 10 più simili per coseno (la PCA 3D ne tiene ~1; il caso è 0,17% per
+mille). Il colore è l'ambito, non un giudizio di qualità. I frammenti senza embedding (oggi 37 schede
+di codice nuove) non compaiono nella nuvola finché non si rigenera l'indice semantico — per la
+ricerca restano visibili dal BM25. La nuvola è deterministica: stessi vettori → stessa figura.
 
 **Limiti di prodotto, oggi.** Le integrazioni con servizi esterni sono quelle con API ufficiali
 (ricerca web, Pages API di Meta): niente scraping di social o di siti che lo vietano. Non c'è

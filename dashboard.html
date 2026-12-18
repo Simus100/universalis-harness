@@ -2173,6 +2173,9 @@ footer {
  * altezza (misurato: 40 px, con il disegno illeggibile ridotto a una striscia). Il minimo serve
  * quando la finestra è bassa o il pannello laterale si allunga. */
 #memCanvas { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; min-height: 360px; display: block; touch-action: none; cursor: grab; background: #05070c; }
+/* Stessa regola per il canvas della proiezione (nuvola di punti): è un secondo layout della
+ * stessa vista Memoria, mostrato al posto del grafo quando si sceglie «proiezione». */
+#memProCanvas { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; min-height: 360px; display: block; touch-action: none; cursor: grab; background: #05070c; }
 .mem-aside { width: 320px; flex: 0 0 320px; overflow-y: auto; padding: 12px 14px 28px; border-left: 1px solid var(--border-soft); }
 .mem-aside h3 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted, #64748b); }
 .mem-aside h3:first-child { margin-top: 4px; }
@@ -2206,6 +2209,7 @@ footer {
    * dichiarata veniva ignorata e il canvas restava a 360 px (il suo min-height), mentre
    * lo schermo ne aveva 490. Misurato: 360 px con flex 1 1 auto, 490 con flex 0 0 auto. */
   #memCanvas { flex: 0 0 auto; height: 58vh; min-height: 300px; }
+  #memProCanvas { flex: 0 0 auto; height: 58vh; min-height: 300px; }
   .mem-aside { width: auto; flex: none; border-left: 0; border-top: 1px solid var(--border-soft); }
 }
 </style>
@@ -2664,6 +2668,16 @@ footer {
     <button class="ghost" id="memoriaPng" type="button" title="Salva il disegno come immagine PNG">⬇<span class="lbl-largo"> png</span></button>
     <button class="ghost" id="memoriaApri" type="button" title="Apri l'atlante come pagina autonoma (dati e codice incorporati: funziona anche offline)">⧉<span class="lbl-largo"> atlante</span></button>
     <button class="ghost" id="memoriaRic" type="button" title="Rigenera indice, grafo, wiki e atlante dai dati sul disco">⟳<span class="lbl-largo"> ricostruisci</span><span class="lbl-stretto"> rigenera</span></button>
+    <button class="ghost" id="memoriaVistaPro" type="button" title="Passa alla proiezione: la nuvola dei frammenti per somiglianza di significato (stile TensorFlow Projector)">🌌<span class="lbl-largo"> proiezione</span></button>
+    <!-- controlli della proiezione: visibili solo mentre quella vista è attiva -->
+    <button class="ghost" id="memProModo" type="button" hidden title="Cambia lettura della proiezione: isolotti (t-SNE 2D) o globale (PCA 3D)">🏝<span class="lbl-largo"> isolotti</span></button>
+    <button class="ghost icona" id="memProAdatta" type="button" hidden title="Rivedi tutta la nuvola">⤢</button>
+    <button class="ghost icona" id="memProZoomOut" type="button" hidden title="Allontana">−</button>
+    <button class="ghost icona" id="memProZoomIn" type="button" hidden title="Avvicina">＋</button>
+    <button class="ghost" id="memProGira" type="button" hidden title="Rotazione automatica (solo 3D)">↻<span class="lbl-largo"> gira</span></button>
+    <button class="ghost" id="memProPng" type="button" hidden title="Salva la nuvola come PNG">⬇<span class="lbl-largo"> png</span></button>
+    <button class="ghost" id="memProApri" type="button" hidden title="Apri la proiezione come pagina autonoma (offline)">⧉<span class="lbl-largo"> pagina</span></button>
+    <button class="ghost" id="memProCalcola" type="button" hidden title="Ricalcola la proiezione (PCA + t-SNE) dai vettori">⟳<span class="lbl-largo"> ricalcola</span></button>
   </div>
   <div class="mem-layout">
     <canvas id="memCanvas"></canvas>
@@ -2689,6 +2703,19 @@ footer {
         <div class="mem-vuoto">I 24 nodi più connessi, righe e colonne: una cella colorata è una relazione, senza linee che si incrociano. Clicca una riga per aprire quel nodo.</div>
         <div id="memMatrice">—</div>
       </details>
+    </aside>
+  </div>
+  <div class="mem-layout" id="memProLayout" hidden>
+    <canvas id="memProCanvas"></canvas>
+    <aside class="mem-aside">
+      <h3>Proiezione della memoria</h3>
+      <div class="mem-numeri" id="memProNumeri">—</div>
+      <h3>Cerca per titolo o file</h3>
+      <input class="select" id="memProCerca" type="search" placeholder="es. sync, browser, memoria…" autocomplete="off" style="width:100%;min-width:0" />
+      <h3>Ambiti</h3>
+      <div id="memProAmbiti"></div>
+      <h3>Frammento selezionato</h3>
+      <div class="mem-dettaglio" id="memProDettaglio"><span class="mem-vuoto">Ogni punto è un frammento della memoria; la distanza è la somiglianza di significato. Clicca un punto per leggere il contenuto e i suoi vicini per significato. Trascina per spostarti, rotella o pizzico per lo zoom.</span></div>
     </aside>
   </div>
 </main>
@@ -8807,6 +8834,12 @@ function showTab(name) {
     // Il disegno è deterministico: ricaricare non fa «saltare» il grafo sotto gli occhi.
     memoriaLoaded = true;
     caricaMemoria();
+    // Se si era scelto la proiezione, il canvas nascosto nel frattempo ha perso la sua misura:
+    // lo si ridisegna (o lo si crea se non c'è ancora).
+    if (memoriaProModo === "proiezione") {
+      if (!memoriaProVista) avviaProiezione();
+      else window.requestAnimationFrame(() => memoriaProVista?.render());
+    }
   }
   if (name === "progetto") { if (!progettoLoaded) { progettoLoaded = true; loadProgetto(); } else loadProgetto(); }
   if (name === "agenda") { if (!agendaLoaded) { agendaLoaded = true; loadAgenda(); } else loadAgenda(); }
@@ -9257,6 +9290,174 @@ $("memoriaRic").onclick = async () => {
     b.textContent = testo;
   }
 };
+
+// ---------- vista PROIEZIONE (nuvola di punti, stile TensorFlow Projector) ----------
+// È un secondo modo di guardare la stessa memoria: non le relazioni (il grafo) ma la
+// SOMIGLIANZA di significato fra i frammenti. Il disegno viene da /memoria/proiezione-vista.mjs.
+let memoriaProVista = null;
+let memoriaProModulo = null;
+let memoriaProDati = null;
+let memoriaProModo = "grafo"; // "grafo" | "proiezione"
+
+function bottoneVistaPro(testo) {
+  const b = $("memoriaVistaPro");
+  if (!b) return;
+  b.innerHTML = testo;
+  b.setAttribute("aria-pressed", memoriaProModo === "proiezione" ? "true" : "false");
+}
+
+/** Mostra l'una o l'altra lettura: il grafo o la proiezione. I pulsanti della barra si
+ * scambiano, così non resta a schermo un comando che non c'entra con ciò che si vede. */
+function impostaVistaMemoria(modo) {
+  memoriaProModo = modo;
+  const pro = modo === "proiezione";
+  const grafo = document.querySelector("#memoriaView > .mem-layout:not(#memProLayout)");
+  if (grafo) grafo.hidden = pro;
+  $("memProLayout").hidden = !pro;
+  for (const id of ["memoriaModo", "memoriaAdatta", "memoriaZoomOut", "memoriaZoomIn", "memoriaLente", "memoriaGira", "memoriaPng", "memoriaApri", "memoriaRic"]) {
+    const el = $(id);
+    if (el) el.hidden = pro;
+  }
+  for (const id of ["memProModo", "memProAdatta", "memProZoomOut", "memProZoomIn", "memProGira", "memProPng", "memProApri", "memProCalcola"]) {
+    const el = $(id);
+    if (el) el.hidden = !pro;
+  }
+  bottoneVistaPro(pro ? '🗺<span class="lbl-largo"> grafo</span>' : '🌌<span class="lbl-largo"> proiezione</span>');
+  if (pro) avviaProiezione();
+  else if (memoriaAtlante) memoriaAtlante.render();
+}
+
+async function avviaProiezione() {
+  const canvas = $("memProCanvas");
+  const numeri = $("memProNumeri");
+  try {
+    if (!memoriaProModulo) memoriaProModulo = await import("/memoria/proiezione-vista.mjs");
+  } catch (e) {
+    numeri.innerHTML = '<span class="mem-cieca">modulo non caricabile: ' + escHtml(String(e.message || e)) + "</span>";
+    return;
+  }
+  let d;
+  try {
+    d = await (await fetch("/api/memoria/proiezione")).json();
+  } catch (e) {
+    numeri.innerHTML = '<span class="mem-cieca">proiezione non leggibile: ' + escHtml(String(e.message || e)) + "</span>";
+    return;
+  }
+  if (!d.ok) {
+    numeri.innerHTML = '<span class="mem-cieca">' + escHtml(d.motivo || "proiezione non disponibile") + "</span>";
+    return;
+  }
+  if (!memoriaProVista) {
+    memoriaProVista = memoriaProModulo.createProiezione({
+      canvas,
+      dati: d,
+      onSelect: (p) => selezionaFrammentoPro(p),
+    });
+  } else {
+    memoriaProVista.aggiorna(d);
+  }
+  costruisciAmbitiPro(d);
+  aggiornaControlliPro();
+  numeri.innerHTML =
+    "<span><b>" + d.n + "</b> frammenti</span>" +
+    "<span>t-SNE 2D · PCA 3D</span>" +
+    (d.valida === false ? '<span class="mem-cieca">da ricalcolare</span>' : "");
+  memoriaProDati = d;
+  window.requestAnimationFrame(() => memoriaProVista?.render());
+}
+
+function costruisciAmbitiPro(d) {
+  const box = $("memProAmbiti");
+  box.innerHTML = "";
+  const conto = {};
+  for (const p of d.punti || []) conto[p.ambito] = (conto[p.ambito] || 0) + 1;
+  for (const [id, n] of Object.entries(conto).sort((a, b) => b[1] - a[1])) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "mem-pill";
+    b.setAttribute("aria-pressed", memoriaProVista?.vista.ambitiAttivi.has(id) ? "true" : "false");
+    b.style.color = memoriaProModulo.coloreAmbito(id);
+    b.innerHTML = '<span class="led"></span>' + escHtml(memoriaProModulo.ETICHETTE_AMBITO[id] || id) + " <em>" + n + "</em>";
+    b.onclick = () => {
+      memoriaProVista?.toggleAmbito(id);
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    };
+    box.appendChild(b);
+  }
+}
+
+function aggiornaControlliPro() {
+  const b = $("memProModo");
+  if (!b || !memoriaProVista) return;
+  const m = memoriaProVista.vista.modo;
+  b.innerHTML = m === "2d" ? '🏝<span class="lbl-largo"> isolotti</span>' : '🌐<span class="lbl-largo"> globale</span>';
+  b.setAttribute("aria-pressed", m === "3d" ? "true" : "false");
+  b.title = m === "2d" ? "t-SNE 2D: gli isolotti di contenuto simile. Clic per la PCA 3D" : "PCA 3D: la struttura globale. Clic per gli isolotti";
+  const g = $("memProGira");
+  if (g) g.style.display = m === "3d" ? "" : "none";
+}
+
+async function selezionaFrammentoPro(p) {
+  const d = $("memProDettaglio");
+  const et = memoriaProModulo?.ETICHETTE_AMBITO[p.ambito] || p.ambito;
+  d.innerHTML =
+    '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
+    '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
+    '<div class="mem-vuoto">carico i vicini…</div>';
+  try {
+    const r = await fetch("/api/memoria/simili?id=" + encodeURIComponent(p.id) + "&k=12");
+    const simili = r.ok ? await r.json() : [];
+    const indici = simili.map((s) => memoriaProVista.punti.findIndex((x) => x.id === s.id)).filter((i) => i >= 0);
+    memoriaProVista.evidenziaVicini(indici);
+    d.innerHTML =
+      '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
+      '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
+      (simili.length
+        ? "<div class='dove'>vicini per significato (coseno):</div><ul>" + simili.slice(0, 8).map((s, i) =>
+            '<li data-i="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + escHtml(s.titolo) + '</b><span class="dove">' + Math.round(s.similarita * 100) + '%</span></div><div class="dove">' + escHtml(s.file) + "</div></li>"
+          ).join("") + "</ul>"
+        : '<div class="mem-vuoto">nessun vicino trovato.</div>');
+    d.querySelectorAll("li[data-i]").forEach((li) => {
+      li.style.cursor = "pointer";
+      li.onclick = () => {
+        const s = simili[Number(li.dataset.i)];
+        const trovato = memoriaProVista?.selezionaPerId(s.id);
+        if (trovato) selezionaFrammentoPro(trovato);
+      };
+    });
+  } catch {
+    d.innerHTML = '<div class="titolo">' + escHtml(p.titolo || p.file) + '</div><div class="mem-vuoto">vicini non caricabili.</div>';
+  }
+}
+
+$("memoriaVistaPro").onclick = () => impostaVistaMemoria(memoriaProModo === "proiezione" ? "grafo" : "proiezione");
+$("memProModo").onclick = () => { memoriaProVista?.toggleModo(); aggiornaControlliPro(); };
+$("memProAdatta").onclick = () => memoriaProVista?.adatta();
+$("memProZoomIn").onclick = () => memoriaProVista?.zoom(1.25);
+$("memProZoomOut").onclick = () => memoriaProVista?.zoom(0.8);
+$("memProGira").onclick = () => memoriaProVista?.toggleRotazione();
+$("memProPng").onclick = () => memoriaProVista?.salvaPNG();
+$("memProApri").onclick = () => window.open("/memoria/proiezione", "_blank");
+$("memProCalcola").onclick = async () => {
+  const b = $("memProCalcola");
+  const t = b.innerHTML;
+  b.disabled = true;
+  b.innerHTML = "⏳ ricalcolo…";
+  try {
+    const r = await fetch("/api/memoria/proiezione/calcola", { method: "POST" });
+    const d = await r.json();
+    if (!d.ok) toast("proiezione non calcolata: " + (d.motivo || "errore"), "err");
+    await avviaProiezione();
+  } catch (e) {
+    toast("proiezione non calcolata: " + String(e.message || e), "err");
+  } finally {
+    b.disabled = false;
+    b.innerHTML = t;
+  }
+};
+$("memProCerca").addEventListener("input", (e) => memoriaProVista?.cerca(e.target.value));
+// il canvas deve ridisegnarsi quando cambia la finestra, come l'atlante
+window.addEventListener("resize", () => { if (memoriaProModo === "proiezione") memoriaProVista?.render(); });
 
 function openInEditor(p) {
   let rel = String(p || "");

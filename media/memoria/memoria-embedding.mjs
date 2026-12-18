@@ -137,6 +137,45 @@ async function salvaEmbedding(ids, hashs, vettori, dim = EMB_DIM) {
 }
 
 /**
+ * RIUSO PER TESTO, NON PER POSIZIONE. Gli id dei frammenti sono POSIZIONALI (0..n-1) e
+ * cambiano quando l'indice viene rigenerato: basta un file nuovo o un chunk in più a metà
+ * lista e tutti gli id dopo di lui slittano. Chi confrontava per id rifaceva pagare
+ * l'embedding di TUTTO il corpus — misurato: 6.018 frammenti su 6.050 risultavano «cambiati»
+ * per lo spostamento di un solo chunk (~0,17 $ e 4 minuti di chiamate). Un frammento si
+ * riconosce dal suo HASH del testo: lo stesso testo riusa lo stesso vettore, comunque sia
+ * stato rinumerato.
+ *
+ * Funzione PURA (non tocca il disco): restituisce la nuova disposizione e le righe da
+ * calcolare. Così il riuso si può verificare nei test senza chiamare l'API.
+ */
+export function riusaPerTesto(frammenti, cur, dim = EMB_DIM) {
+  const perHash = new Map();
+  for (let i = 0; i < (cur?.meta?.hashs || []).length; i++) {
+    const h = cur.meta.hashs[i];
+    if (h && !perHash.has(h)) perHash.set(h, i);
+  }
+  const n = frammenti.length;
+  const ids = new Array(n);
+  const hashs = new Array(n);
+  const vettori = new Float32Array(n * dim);
+  const daFare = [];
+  const lunghezza = cur?.vettori?.length || 0;
+  for (let i = 0; i < n; i++) {
+    const f = frammenti[i];
+    const h = hashTesto(f.testo || "");
+    ids[i] = f.id;
+    hashs[i] = h;
+    const vecchio = perHash.get(h);
+    if (vecchio !== undefined && (vecchio + 1) * dim <= lunghezza) {
+      vettori.set(cur.vettori.subarray(vecchio * dim, vecchio * dim + dim), i * dim);
+    } else {
+      daFare.push({ i, f, h });
+    }
+  }
+  return { ids, hashs, vettori, daFare };
+}
+
+/**
  * Aggiorna l'indice degli embedding: calcola solo i frammenti nuovi o il cui testo è cambiato.
  * @returns {{calcolati:number, totale:number, errore?:string}}
  */
@@ -144,25 +183,28 @@ export async function aggiornaEmbedding(indice, { progresso = null, segnale } = 
   const frammenti = indice?.frammenti || [];
   if (!frammenti.length) return { calcolati: 0, totale: 0, errore: "indice vuoto" };
   let cur = (await caricaEmbedding()) || { meta: {}, vettori: new Float32Array(0), dim: EMB_DIM, n: 0 };
-  if (cur.meta.modelo !== EMB_MODEL || cur.meta.dim !== EMB_DIM || cur.meta.task !== EMB_TASK_DOC) {
+  // ATTENZIONE al refuso: il campo si chiama `modello` (due elle), come lo scrive
+  // `salvaEmbedding`. Chi leggeva `modelo` (una elle) non trovava mai il modello, considerava
+  // la cache incompatibile e RICALCOLAVA TUTTO a ogni giro — l'«incrementale» non lo era —
+  // spendendo ~0,17 $ e 4 minuti di chiamate ogni volta. Misurato il 18/12/2026.
+  if (cur.meta.modello !== EMB_MODEL || cur.meta.dim !== EMB_DIM || cur.meta.task !== EMB_TASK_DOC) {
     cur = { meta: { ids: [], hashs: [] }, vettori: new Float32Array(0), dim: EMB_DIM, n: 0 };
   }
-  const ids = [...(cur.meta.ids || [])];
-  const hashs = [...(cur.meta.hashs || [])];
   const dim = EMB_DIM;
-  let vettori = cur.vettori;
+  const { ids, hashs, vettori, daFare } = riusaPerTesto(frammenti, cur, dim);
+  const n = frammenti.length;
 
-  const pos = new Map(ids.map((id, i) => [id, i]));
-  const daFare = [];
-  const nuovoHash = new Map();
-  for (const f of frammenti) {
-    const h = hashTesto(f.testo || "");
-    nuovoHash.set(f.id, h);
-    const i = pos.get(f.id);
-    if (i === undefined || hashs[i] !== h) daFare.push({ f, h });
+  const ugualeAllAttuale =
+    (cur.meta.ids || []).length === n &&
+    (cur.meta.hashs || []).length === n &&
+    ids.every((v, i) => cur.meta.ids[i] === v && cur.meta.hashs[i] === hashs[i]);
+
+  if (!daFare.length) {
+    // niente da calcolare, ma la disposizione può essere cambiata (id rinumerati): si riallinea.
+    if (!ugualeAllAttuale) await salvaEmbedding(ids, hashs, vettori, dim);
+    return { calcolati: 0, totale: n };
   }
-  if (!daFare.length) return { calcolati: 0, totale: ids.length };
-  if (!chiave()) return { calcolati: 0, totale: ids.length, errore: "GEMINI_API_KEY assente" };
+  if (!chiave()) return { calcolati: 0, totale: n, errore: "GEMINI_API_KEY assente" };
 
   let calcolati = 0;
   const LOTE = 100;
@@ -171,21 +213,10 @@ export async function aggiornaEmbedding(indice, { progresso = null, segnale } = 
     const testi = blocco.map(({ f }) => `${f.titolo || ""}\n${f.testo || ""}`);
     const vs = await embedTesti(testi, { segnale });
     for (let j = 0; j < vs.length; j++) {
-      const { f, h } = blocco[j];
+      const { i: riga } = blocco[j];
       const v = vs[j];
       if (!v || v.length !== dim) continue;
-      let idx = pos.get(f.id);
-      if (idx === undefined) {
-        idx = ids.length;
-        ids.push(f.id);
-        hashs.push(h);
-        pos.set(f.id, idx);
-        const nu = new Float32Array((ids.length) * dim);
-        nu.set(vettori);
-        vettori = nu;
-      }
-      vettori.set(v, idx * dim);
-      hashs[idx] = h;
+      vettori.set(v, riga * dim);
       calcolati++;
     }
     if (progresso) progresso({ calcolati, totale: daFare.length });
@@ -199,7 +230,20 @@ export async function aggiornaEmbedding(indice, { progresso = null, segnale } = 
       else await new Promise((res) => setTimeout(res, 300));
     }
   }
-  return { calcolati, totale: ids.length };
+  return { calcolati, totale: n };
+}
+
+/** Coseno fra la query `q` (norma `qnorm`) e la riga `off` di `vettori`: divide per la norma
+ *  del DOCUMENTO, che i vettori di Gemini non hanno costante. Puro: verificabile nei test. */
+export function cosenoRiga(q, qnorm, vettori, off, dim) {
+  let s = 0;
+  let dn = 0;
+  for (let j = 0; j < dim; j++) {
+    const v = vettori[off + j];
+    s += q[j] * v;
+    dn += v * v;
+  }
+  return s / (qnorm * (Math.sqrt(dn) || 1));
 }
 
 /** I primi `limite` frammenti più simili alla query: [[docId, coseno], …] oppure []. */
@@ -212,10 +256,11 @@ export async function cercaSemantica(indice, query, limite = 30) {
     const qnorm = norma(q);
     const punteggi = [];
     for (let i = 0; i < emb.n; i++) {
-      const off = i * emb.dim;
-      let s = 0;
-      for (let j = 0; j < emb.dim; j++) s += q[j] * emb.vettori[off + j];
-      punteggi.push([i, s / qnorm]);
+      // COSENO VERO (vedi cosenoRiga): prima si divideva solo per la norma della domanda —
+      // non era un coseno, e i frammenti con vettore più lungo vincevano a prescindere dal
+      // significato (misurato: «quanto costa mantenere la macchina accesa» rispondeva con i
+      // template KDP; dopo la correzione, con i documenti sui costi).
+      punteggi.push([i, cosenoRiga(q, qnorm, emb.vettori, i * emb.dim, emb.dim)]);
     }
     punteggi.sort((a, b) => b[1] - a[1]);
     // i vettori sono indicizzati per ID di frammento: si rimappa sulla posizione nell'indice

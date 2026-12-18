@@ -297,3 +297,10 @@ media/portfolio-scheda-harness.md
 #   node media/memoria/memoria-embedding-cli.mjs
 media/memoria/embedding-vettori.f32
 media/memoria/embedding-meta.json
+
+# ---- proiezione della memoria (PCA + t-SNE): DERIVATA, si rigenera in ~1 min ----
+# proiezione.json contiene la nuvola (id, file e TITOLI dei frammenti = dati della memoria, stessa
+# regola di indice.json) e proiezione.html la incorpora; si ricostruiscono con
+#   node media/memoria/memoria-proiezione-cli.mjs
+media/memoria/proiezione.json
+media/memoria/proiezione.html

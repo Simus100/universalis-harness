@@ -97,10 +97,16 @@ export function relativo(p) {
 
 // ---------------------------------------------------------------- scrittura sicura
 
+/** Contatore per il nome del file temporaneo: due scritture CONCORRENTI nello stesso processo
+ *  (due ricostruzioni sovrapposte, un giro periodico e un comando a mano) scrivevano lo stesso
+ *  `.tmp-<pid>` e il secondo rename trovava il file già spostato dal primo — «ENOENT rename»,
+ *  con la ricostruzione persa. Un contatore rende ogni tmp distinto. */
+let contatoreTmp = 0;
+
 /** Scrittura atomica: `.tmp` e rename. Un file a metà è un guasto silenzioso. */
 export async function scriviAtomico(path, contenuto) {
   await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp-${process.pid}`;
+  const tmp = `${path}.tmp-${process.pid}-${++contatoreTmp}`;
   await writeFile(tmp, contenuto, "utf8");
   await rename(tmp, path);
 }
