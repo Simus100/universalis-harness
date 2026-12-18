@@ -423,12 +423,30 @@ async function firmaVettori() {
   return `${emb.n}:${emb.dim}:${emb.meta.modello}:${acc.toString(16)}`;
 }
 
+/** Il calcolo in corso, se ce n'è uno: serve a non farne partire due insieme. */
+let inCorsoProiezione = null;
+
 /**
  * Calcola (o rilegge dalla cache) la proiezione. `forza` ignora la cache. `solaLettura` NON
  * calcola mai: legge solo la cache (per l'API: una GET non deve far partire un calcolo di
  * decine di secondi). Restituisce `{ ok, metodo, generato, n, punti, spiegata }`.
+ *
+ * UN CALCOLO ALLA VOLTA: la t-SNE su 6.000 punti costa ~65 s di CPU e ~50 MB. Due clic sul
+ * pulsante, o un clic mentre gira il giro periodico, ne avviavano due in parallelo per lo
+ * stesso risultato (il calcolo è deterministico). Chi arriva secondo aspetta il primo e ne
+ * riceve il risultato. `solaLettura` non entra nella fila: non scrive e non calcola.
  */
-export async function proiezione({ forza = false, soloLettura = false, progresso } = {}) {
+export async function proiezione(opts = {}) {
+  if (opts.solaLettura) return proiezioneInterna(opts);
+  if (inCorsoProiezione) return inCorsoProiezione;
+  const p = proiezioneInterna(opts).finally(() => {
+    if (inCorsoProiezione === p) inCorsoProiezione = null;
+  });
+  inCorsoProiezione = p;
+  return p;
+}
+
+async function proiezioneInterna({ forza = false, soloLettura = false, progresso } = {}) {
   const firma = await firmaVettori();
   const indice = await caricaIndice();
   const emb = await caricaEmbedding();
@@ -578,18 +596,26 @@ export async function similiA({ id = null, query = null, limite = 12 } = {}) {
       na += a * a;
       nb += b * b;
     }
-    punteggi.push([i, s / (Math.sqrt(na) * Math.sqrt(nb) || 1)]);
+    const cos = s / (Math.sqrt(na) * Math.sqrt(nb) || 1);
+    // Un vettore con NaN/Infinity (file scritto a metà, o corrotto) non deve avvelenare
+    // l'uscita: quel frammento si salta, gli altri restano ordinati. (Trovato dall'audit
+    // avversario: prima usciva `similarita: null` — JSON non rappresenta NaN.)
+    if (!Number.isFinite(cos)) continue;
+    punteggi.push([i, cos]);
   }
   punteggi.sort((a, b) => b[1] - a[1]);
   const escludi = vettoreQuery ? -1 : bersaglio;
-  const pos = new Map(indice.frammenti.map((f, i) => [f.id, i]));
+  // `indice.frammenti` può non essere un array o contenere voci nulle (indice di un'altra
+  // versione, o scritto a mano): si filtra invece di lanciare.
+  const frammenti = Array.isArray(indice?.frammenti) ? indice.frammenti.filter((f) => f && typeof f === "object") : [];
+  const pos = new Map(frammenti.map((f, i) => [f.id, i]));
   const out = [];
   for (const [i, s] of punteggi) {
     if (out.length >= limite) break;
     if (i === escludi) continue;
     const fi = pos.get(emb.meta.ids[i]);
     if (fi === undefined) continue;
-    const f = indice.frammenti[fi];
+    const f = frammenti[fi];
     out.push({
       id: f.id,
       file: f.file || "",

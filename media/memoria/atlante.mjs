@@ -884,9 +884,12 @@ export function createAtlante({ canvas, dati, onSelect = () => {}, onHover = () 
     return e.x;
   }
 
-  function disegnaEtichette(candidati, massimo) {
+  function disegnaEtichette(candidati, massimo, occupatiIniziali) {
     ctx.font = FONT;
-    const occupati = [];
+    // `occupatiIniziali` sono i riquadri che NON sono a disposizione: oggi le etichette delle aree
+    // aggregate (disegnate dopo, ma calcolate prima). Misurato: «skills · 54» finiva sopra
+    // «memoria-promemoria.mjs» di una colonna accanto, perché le due liste non si parlavano.
+    const occupati = [...(occupatiIniziali || [])];
     let disegnate = 0;
     const forzate = candidati.filter((e) => e.forzata).sort((a, b) => b.priorita - a.priorita);
     const normali = candidati.filter((e) => !e.forzata).sort((a, b) => b.priorita - a.priorita);
@@ -1063,6 +1066,29 @@ export function createAtlante({ canvas, dati, onSelect = () => {}, onHover = () 
         testoConBordo(String(v.n), mx, my - 4, "rgba(203,213,225,0.95)", "rgba(5,7,12,0.95)", 3.2);
       }
     }
+  }
+
+  /** I riquadri che le etichette degli aggregati occuperanno: calcolati PRIMA di disegnare le
+   *  etichette dei nodi, così quelle li evitano invece di finirci sopra. */
+  function riquadriEtichetteAggregati() {
+    const out = [];
+    if (!aggregati.size) return out;
+    ctx.font = FONT_GRANDE;
+    for (const a of aggregati.values()) {
+      const p0 = m2s([a.x0, a.y0]);
+      const p1 = m2s([a.x1, a.y1]);
+      const x = p0.x - 14, y = p0.y - 12, w = Math.max(30, p1.x - p0.x + 28), h = Math.max(26, p1.y - p0.y + 24);
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const righe = [[`${areaLabel(a.area)} · ${a.quanti}`, cy]];
+      if (h > 60) righe.push(["clic per aprire", cy + 18]);
+      for (const [testo, ty] of righe) {
+        const larghezza = ctx.measureText(testo).width;
+        // centrata (textAlign = "center"): il riquadro sta a cavallo di cx
+        out.push({ x: cx - larghezza / 2 - 2, y: ty - 10, w: larghezza + 8, h: 15 });
+      }
+    }
+    return out;
   }
 
   function disegnaAggregati() {
@@ -1252,7 +1278,7 @@ export function createAtlante({ canvas, dati, onSelect = () => {}, onHover = () 
     }
     // Quante etichette entrano: stima per area disponibile, poi la collisione fa il resto.
     const massimoEtichette = Math.max(6, Math.min(150, Math.round((W * H) / 5200)));
-    disegnaEtichette(candidatiEtichette, massimoEtichette);
+    disegnaEtichette(candidatiEtichette, massimoEtichette, riquadriEtichetteAggregati());
     disegnaArchiRegioni();
     disegnaAggregati();
 

@@ -232,7 +232,13 @@ node media/memoria/memoria-embedding-cli.mjs    # embedding (incrementale: solo 
 node media/memoria/memoria-proiezione-cli.mjs --forza   # PCA + t-SNE → proiezione.json (~1 min)
 node media/test-memoria.mjs                     # tutti i test (unità + sistema + rotte)
 node media/test-memoria.mjs --solo-sistema      # salta le unità
+node media/test-memoria-audit.mjs               # audit AVVERSARIO in sandbox (file corrotti, input ostili, concorrenza)
 ```
+
+L'audit avversario non tocca la memoria vera: copia i soli moduli in `<tmp>/media/memoria/`, così
+i percorsi calcolati da `import.meta.url` puntano a una memoria usa e getta. Prova un `indice.json`
+troncato, un `embedding-meta.json` rotto, vettori con NaN, id inesistenti o scritti come percorsi,
+limiti assurdi e 24 scritture concorrenti sullo stesso file.
 
 ## Limiti dichiarati
 
@@ -249,6 +255,14 @@ chunk, ~0,17 $ a giro). Senza chiave Gemini la ricerca resta il solo BM25.
 - **La proiezione (t-SNE) è una mappa, non un oracolo.** «Vicino sullo schermo» non è garanzia di
 «vicino nel significato»: misurato, ~3 dei 10 vicini in proiezione sono anche i 10 più simili per coseno.
 Il colore è l'ambito, non un giudizio. Vedi la sezione «Proiezione» sotto.
+- **Cosa ha trovato l'audit avversario (18/12/2026).** Cinque difetti veri, tutti corretti e
+guardati da test: (1) un indice senza `postings` (file di un'altra versione) faceva lanciare
+`cercaBM25` con un TypeError a metà ricerca, invece di rispondere «non lo so»; (2) `similiA`
+lanciava su `frammenti` non-array o con voci `null`, e un vettore con NaN usciva come
+`similarita: null`; (3) `salvaEmbedding` scriveva su un `.tmp` a nome fisso — due aggiornamenti
+sovrapposti potevano intrecciare i byte; (4) l'embedding della domanda non aveva tetto di
+attesa: una rete appesa teneva ferma la ricerca per sempre (ora `TETTO_QUERY_MS`); (5) le
+etichette delle aree aggregate coprivano quelle dei nodi della colonna accanto.
 - **La memoria non è onnisciente**: se una decisione non è stata registrata, non c'è. Il sistema lo
   dice (strato vuoto, nodi isolati) invece di riempire il vuoto.
 - **Costo fisso dei tool**: ~900 token di descrizioni nel system prompt, per quattro tool.

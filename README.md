@@ -509,6 +509,7 @@ La suite principale attraversa i blocchi elencati sotto; ogni blocco è un file 
 | API | auth, rate limit progressivo, PWA, ricerca, export, upload, traversal, symlink |
 | funzioni | goal, pianificazioni, skill, browser, contesto |
 | memoria | proiezione: PCA, t-SNE sparso deterministico (vicini preservati), kNN, similarità per coseno, input ostili (NaN, k>n, n=0) e verifica che sola lettura e similarità non scrivano sui file |
+| memoria (avversario) | `test-memoria-audit.mjs`: indice troncato, JSON corrotti, vettori con NaN, id che non esistono o che sembrano percorsi, limiti assurdi (0, -5, NaN, 1e9), 24 scritture concorrenti — in una **sandbox** (`<tmp>/media/memoria/`), con l'impronta dei file veri verificata prima e dopo |
 | browser vero | viste che si aprono e tornano, card dei tool, anteprima dei disegni, palette dei comandi, lettore PDF |
 | sicurezza | sanitizzatore SVG, gate dei segreti, hardening degli header |
 

@@ -17,16 +17,22 @@
  * Robustezza: senza chiave, senza rete, o se l'API dice no, tutte queste funzioni degradano
  * a «nessun risultato semantico» — il chiamante resta sul BM25 e la ricerca funziona lo stesso.
  */
-import { readFile, writeFile, rename } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { MEM_DIR } from "./memoria-core.mjs";
+import { MEM_DIR, scriviAtomico } from "./memoria-core.mjs";
 
 export const EMB_MODEL = "gemini-embedding-001";
 /** I taskType di Gemini: documento per l'indice, query per la domanda. Senza, la similarita' e' mediocre. */
 export const EMB_TASK_DOC = "RETRIEVAL_DOCUMENT";
 export const EMB_TASK_QUERY = "RETRIEVAL_QUERY";
 export const EMB_DIM = 256;
+/** Tetto di attesa della chiamata di embedding di UNA DOMANDA (non dei documenti).
+ *  Senza tetto, una rete che non risponde (connessione appesa, non assente) teneva ferma la
+ *  ricerca all'infinito: `cerca` e l'endpoint /api/memoria/cerca restavano appesi, mentre la
+ *  documentazione promette che la semantica «degrada in silenzio». Scaduto il tetto si
+ *  risponde con il solo BM25. Misurato: la chiamata buona costa ~270-500 ms. */
+export const TETTO_QUERY_MS = 2500;
 export const EMB_VETTORI = join(MEM_DIR, "embedding-vettori.f32");
 export const EMB_META = join(MEM_DIR, "embedding-meta.json");
 
@@ -127,12 +133,12 @@ async function salvaEmbedding(ids, hashs, vettori, dim = EMB_DIM) {
   const n = ids.length;
   const buf = Buffer.allocUnsafe(n * dim * 4);
   for (let i = 0; i < n * dim; i++) buf.writeFloatLE(vettori[i], i * 4);
-  const tmp = EMB_VETTORI + ".tmp";
-  await writeFile(tmp, buf);
-  await rename(tmp, EMB_VETTORI);
+  // scriviAtomico (non `.tmp` a nome fisso): due aggiornamenti sovrapposti — il giro periodico
+  // della dashboard e un comando a mano — scrivevano lo STESSO file temporaneo e potevano
+  // intrecciare i byte dei due vettori prima del rename. Ora ogni scrittura ha il suo tmp.
+  await scriviAtomico(EMB_VETTORI, buf);
   const meta = { versione: 1, modello: EMB_MODEL, task: EMB_TASK_DOC, dim, aggiornato: new Date().toISOString(), ids, hashs };
-  await writeFile(EMB_META + ".tmp", JSON.stringify(meta));
-  await rename(EMB_META + ".tmp", EMB_META);
+  await scriviAtomico(EMB_META, JSON.stringify(meta));
   return meta;
 }
 
@@ -251,7 +257,7 @@ export async function cercaSemantica(indice, query, limite = 30) {
   try {
     const emb = await caricaEmbedding();
     if (!emb || !emb.n) return [];
-    const q = (await embedTesti([String(query || "")], { task: EMB_TASK_QUERY }))?.[0];
+    const q = (await embedTesti([String(query || "")], { task: EMB_TASK_QUERY, segnale: AbortSignal.timeout(TETTO_QUERY_MS) }))?.[0];
     if (!q || q.length !== emb.dim) return [];
     const qnorm = norma(q);
     const punteggi = [];

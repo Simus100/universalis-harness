@@ -511,7 +511,11 @@ export async function caricaIndice({ forza = false } = {}) {
   if (!info) return null;
   if (!forza && cache && cache.mtime === info.mtime) return cache.indice;
   const indice = await leggiJson(INDICE_FILE);
-  if (!indice?.frammenti) return null;
+  // Forma minima, verificata invece che presunta: un file di un'altra versione può avere
+  // `frammenti` come stringa o mancare di `postings`. Meglio «indice assente» (la ricerca
+  // risponde «non lo so» e il ciclo lo ricostruisce) che un TypeError a metà ricerca.
+  if (!Array.isArray(indice?.frammenti)) return null;
+  if (!indice.postings || typeof indice.postings !== "object") return null;
   cache = { mtime: info.mtime, indice };
   return indice;
 }
@@ -539,15 +543,21 @@ export async function indiceDaAggiornare() {
 }
 
 export function cercaBM25(indice, query, limite = 40) {
-  const k1 = indice.parametri?.k1 ?? K1;
-  const b = indice.parametri?.b ?? B;
-  const avgdl = indice.avgdl || 1;
-  const docs = indice.frammenti;
+  const k1 = indice?.parametri?.k1 ?? K1;
+  const b = indice?.parametri?.b ?? B;
+  const avgdl = indice?.avgdl || 1;
+  // Un indice che non ha `frammenti`/`postings` (scritto da una versione vecchia, o a mano)
+  // deve valere come «senza risultati», non far esplodere la ricerca: l'audit avversario ha
+  // trovato che `indice.postings[termine]` lanciava TypeError. `postings[termine]` è un
+  // oggetto indefinito per definizione (un termine può non esserci), quindi la difesa va qui.
+  const docs = Array.isArray(indice?.frammenti) ? indice.frammenti : [];
+  const postings = indice?.postings && typeof indice.postings === "object" ? indice.postings : {};
+  const idf = indice?.idf && typeof indice.idf === "object" ? indice.idf : {};
   const punteggi = new Map();
   for (const termine of tokenizza(query)) {
-    const posting = indice.postings[termine];
+    const posting = postings[termine];
     if (!posting) continue;
-    const peso = indice.idf[termine] ?? 0;
+    const peso = idf[termine] ?? 0;
     for (const [docId, tf] of posting) {
       const dl = docs[docId]?.n_token_bm25 || avgdl;
       const num = tf * (k1 + 1);

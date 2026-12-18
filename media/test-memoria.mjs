@@ -275,12 +275,27 @@ await prova("i file esclusi dal versionamento non entrano nell'indice (una sola 
   return `${personali.length} documenti personali esclusi, ${episodi.length} episodi inclusi`;
 });
 
-await prova("la ricerca risponde in meno di 300 ms", async () => {
+await prova("la ricerca lessicale risponde in meno di 300 ms", async () => {
+  // Il vincolo di 300 ms è nato quando la ricerca era il SOLO BM25. Dal 2026-12 la ricerca è
+  // ibrida: aggiunge l'embedding della domanda, che è una chiamata di RETE (~270-500 ms, a
+  // volte 800). Misurare il tempo totale contro 300 ms misurava la rete di Google, non noi:
+  // il BM25 si misura da solo, e la versione ibrida ha il suo tetto (vedi test seguente).
+  const indice = await caricaIndice();
   const t0 = Date.now();
-  await cerca("memoria grafo atlante", { limite: 5 });
+  cercaBM25(indice, "memoria grafo atlante", 5);
   const ms = Date.now() - t0;
   assert(ms < 300, `${ms} ms`);
   return `${ms} ms`;
+});
+
+await prova("la ricerca ibrida resta entro il tetto dichiarato, anche con la rete lenta", async () => {
+  const { TETTO_QUERY_MS } = await import("./memoria/memoria-embedding.mjs");
+  const t0 = Date.now();
+  const r = await cerca("memoria grafo atlante", { limite: 5 });
+  const ms = Date.now() - t0;
+  assert(ms < TETTO_QUERY_MS + 1500, `${ms} ms (tetto ${TETTO_QUERY_MS} ms + margine)`);
+  assert(r.risultati.length > 0, "nessun risultato");
+  return `${ms} ms · tetto ${TETTO_QUERY_MS} ms`;
 });
 
 await prova("la ricerca trova l'episodio giusto per il lavoro di memoria", async () => {
@@ -667,7 +682,7 @@ await prova("la vista Memoria non è nel percorso critico di avvio, e si rilegge
   // Pigra all'avvio, ma RILETTA a ogni apertura: la memoria cambia da sé (fine turno, chiusura di
   // una chat, giro periodico), quindi una vista che si ridisegna solo la prima volta mostra dati
   // vecchi senza dirlo. Era il secondo buco misurato insieme all'atlante stantio.
-  const blocco = html.match(/if \(name === "memoria"\) \{([\s\S]{0,700}?)\n  \}/);
+  const blocco = html.match(/if \(name === "memoria"\) \{([\s\S]*?)\n  \}/);
   assert(blocco, "la vista non si carica quando la si apre");
   assert(/caricaMemoria\(\)/.test(blocco[1]), "la vista non viene caricata quando la si apre");
   assert(!/if \(!memoriaLoaded\)/.test(blocco[1]), "la vista si rilegge solo la prima volta: una ricostruzione in background non si vedrebbe");
