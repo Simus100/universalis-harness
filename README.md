@@ -258,6 +258,14 @@ media, codice, harness). Si clicca un punto e si leggono i **vicini per signific
 vettori), con evidenziazione del vicinato; si cerca per titolo/file, si accende e si spegne ogni
 ambito, si passa fra «isolotti» (t-SNE 2D) e «globale» (PCA 3D in orbita).
 
+**Esplorare.** Cliccando un punto il pannello mostra il **testo** del frammento (con «leggi tutto»),
+la **firma del suo vettore** (256 dimensioni come 64 barre, azzurre se positive e rosa se negative,
+con norma e dimensioni più forti), le **parole che contano** e i **vicini per significato**. La
+navigazione ha una **cronologia** (frecce ← → nella barra, come in un browser: si va dentro i vicini
+e si torna indietro), la tastiera (`←`/`→` cronologia, `g` genera, `c` centra, `Esc` deseleziona) e
+il clic su qualsiasi voce di una lista porta al punto. La catena del decoder si disegna sulla
+nuvola come **percorso numerato** (1 → 2 → 3…).
+
 Il metodo è scritto a mano in JavaScript puro (`media/memoria/memoria-proiezione.mjs`: PCA per power
 iteration, t-SNE con attrazione sparsa sui k vicini e repulsione Barnes-Hut su quadtree — perché con
 la sola repulsione sparsa i vicini preservati erano l'11%, con Barnes-Hut il 91%; misurato), è

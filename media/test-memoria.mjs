@@ -1288,6 +1288,19 @@ await prova("GET /api/memoria/grafo risponde alla query", async () => {
   return `${d.nodi.length} nodi, ${d.token_stimati} token`;
 });
 
+await prova("GET /api/memoria/frammento: testo e vettore, e 400/404 puliti", async () => {
+  const assente = await get("/api/memoria/frammento?id=99999999");
+  assert(assente.status === 404, `id inesistente: HTTP ${assente.status}`);
+  const senza = await get("/api/memoria/frammento");
+  assert(senza.status === 400, `senza id: HTTP ${senza.status}`);
+  const uno = await get("/api/memoria/frammento?id=0");
+  if (uno.status !== 200) return `indice senza id 0: HTTP ${uno.status}`;
+  const f = await uno.json();
+  assert(typeof f.testo === "string" && f.testo.length > 0, "testo assente");
+  assert(f.vettore?.valori?.length === f.vettore?.dim, "vettore non coerente con la sua dimensione");
+  return `${f.vettore.dim} dimensioni · norma ${f.vettore.norma} · ${f.testo.length} caratteri di testo`;
+});
+
 await prova("GET /api/memoria/nodo restituisce scheda e pagina", async () => {
   const r = await get("/api/memoria/nodo?nodo=dashboard.mjs");
   assert(r.ok, `HTTP ${r.status}`);

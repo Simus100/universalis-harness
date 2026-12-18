@@ -45,6 +45,7 @@ import { datiVista as memoriaVista, graphQuery as memoriaGraphQuery, schedaNodo 
 import { leggiWiki as memoriaWiki, linkRotti as memoriaLinkRotti } from "./media/memoria/memoria-wiki.mjs";
 import { ricostruisci as memoriaRicostruisci, aggiornaDopoSessione as memoriaArchiviaSessione } from "./media/memoria/memoria-build.mjs";
 import { pacchetto as memoriaPacchetto, statoMemoria as memoriaStato, indiceDaAggiornare as memoriaIndiceDaAggiornare, caricaIndice as memoriaIndice } from "./media/memoria/memoria-index.mjs";
+import { vettoreDiFrammento as memoriaVettore } from "./media/memoria/memoria-embedding.mjs";
 import { proiezione as memoriaProiezione, statoProiezione as memoriaStatoProiezione, similiA as memoriaSimili } from "./media/memoria/memoria-proiezione.mjs";
 import { genera as memoriaGenera, paroleChiave as memoriaParole } from "./media/memoria/memoria-decoder.mjs";
 import { createDecisionMService } from "./media/decision-m-service.mjs";
@@ -5571,6 +5572,28 @@ const server = http.createServer(async (req, res) => {
       const r = await memoriaProiezione({ forza: true }).catch((e) => ({ ok: false, motivo: String(e?.message || e) }));
       if (r.ok) proiezioneFresco().catch(() => {});
       return json(res, r.ok ? 200 : 500, { ok: !!r.ok, n: r.n, totale: r.totale, motivo: r.motivo, metodo: r.metodo });
+    }
+
+    // Il frammento con il TESTO e il VETTORE: è l'anteprima dell'esploratore umano. Si vede
+    // di cosa parla (testo, non solo titolo) e che forma ha il suo vettore (256 numeri).
+    if (req.method === "GET" && url.pathname === "/api/memoria/frammento") {
+      const idRaw = url.searchParams.get("id");
+      const id = Number(idRaw);
+      if (idRaw === null || idRaw === "" || !Number.isFinite(id)) return json(res, 400, { error: "manca id numerico" });
+      const indice = await memoriaIndice().catch(() => null);
+      const frammenti = Array.isArray(indice?.frammenti) ? indice.frammenti : [];
+      const f = frammenti.find((x) => x && x.id === id);
+      if (!f) return json(res, 404, { error: "frammento non trovato" });
+      const vettore = await memoriaVettore(id).catch(() => null);
+      return json(res, 200, {
+        id,
+        file: f.file || "",
+        ambito: f.ambito || "media",
+        titolo: f.titolo || "",
+        testo: f.testo || "",
+        n_token: f.n_token || 0,
+        vettore,
+      });
     }
 
     // Il DECODER della memoria: dal frammento scelto (o da una domanda) distribuisce il

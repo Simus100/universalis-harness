@@ -109,6 +109,9 @@ Ogni punto è un frammento dell'indice; la distanza sullo schermo è la somiglia
 - **isola tutta di un colore solo** e molto densa = un tema che occupa la memoria (oggi: le skill);
 - cliccando un punto si leggono i **vicini per significato** (coseno fra embedding) — è il modo più
 diretto per rispondere a «cos'altro abbiamo scritto su questo»;
+- il pannello mostra anche **testo**, **parole** e **firma del vettore** (le 256 dimensioni in
+  barre); la navigazione ha una cronologia (`←`/`→`), `g` = genera catena, `c` = centra, `Esc` =
+  deseleziona; ogni voce di una lista porta a quel frammento;
 - la proiezione si **ricalcola** dal pulsante (o con `node media/memoria/memoria-proiezione-cli.mjs`):
   costa ~1 minuto ed è derivata (non si versiona). Se è vecchia compare «da ricalcolare».
 

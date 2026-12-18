@@ -210,6 +210,15 @@ misurato). Deterministico: stessi vettori → stessa nuvola.
 Limite dichiarato: una proiezione 2D/3D distorce. Misurato sui 6.000 frammenti: ~3 dei 10 vicini in
 proiezione sono anche i 10 più simili per coseno (la PCA 3D ne tiene ~1; il caso è 0,17%).
 
+Esposizione e navigazione: clic su un punto → testo del frammento (con «leggi tutto»), **firma del
+vettore** (le 256 dimensioni in 64 barre, azzurre le positive e rosa le negative, con norma e le tre
+dimensioni più forti), parole per idf, vicini con la percentuale. La cronologia (`←`/`→` nella barra
+o da tastiera, come un browser), `g` per rigenerare la catena, `c` per centrare il punto, `Esc` per
+deselezionare; cliccare una voce di una lista porta lì (e il punto si porta al centro). La catena del
+decoder è un **percorso numerato** sul disegno. Il vettore viene da `/api/memoria/frammento?id=`
+(testo + vettore + `norma`); è una lettura, non un calcolo. Limitato: non c'è zoom su una regione
+selezionata né ricerca su intervallo (il dataset si filtra per ambito e per testo).
+
 ## Il decoder: la memoria come spazio interno di un LLM
 
 Una proiezione dice quanto due frammenti sono vicini. Il **decoder** (`memoria-decoder.mjs`) fa il

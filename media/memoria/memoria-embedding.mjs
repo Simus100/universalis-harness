@@ -288,6 +288,21 @@ export function normeRighe({ meta, vettori, n, dim }) {
   return out;
 }
 
+/** Il vettore di un frammento, per l'anteprima nella scheda: dimensione, norma e i valori.
+ *  Serve a «vedere» che cosa è un embedding — non per calcolare nulla di nuovo. */
+export async function vettoreDiFrammento(id) {
+  const emb = await caricaEmbedding();
+  if (!emb?.n) return null;
+  const numerico = Number(id);
+  let i = emb.meta.ids.indexOf(Number.isNaN(numerico) ? id : numerico);
+  if (i < 0) i = emb.meta.ids.findIndex((x) => String(x) === String(id));
+  if (i < 0) return null;
+  const dim = emb.dim;
+  const grezzo = emb.vettori.subarray(i * dim, (i + 1) * dim);
+  const valori = Array.from(grezzo, (v) => Number(v.toFixed(4)));
+  return { dim, norma: Number((normeRighe(emb)[i] || 0).toFixed(4)), valori };
+}
+
 /**
  * L'embedding di una DOMANDA, con cache (LRU tenue, 128 voci).
  * Ogni ricerca fa una chiamata di rete (~270–500 ms, e si paga): se la stessa domanda torna

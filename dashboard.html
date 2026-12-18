@@ -2190,6 +2190,7 @@ footer {
 .mem-dec-controls label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted, #64748b); }
 .mem-dec-controls label > output { color: #fbbf24; font-variant-numeric: tabular-nums; float: right; font-size: 10.5px; }
 .mem-dec-controls input[type="range"] { width: 100%; min-width: 0; height: 14px; accent-color: #fbbf24; }
+.mem-testo { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: #cbd5e1; background: rgba(148,163,184,.06); border-left: 2px solid rgba(148,163,184,.25); padding: 6px 8px; border-radius: 4px; margin: 6px 0; }
 .mem-parole { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .mem-parola { padding: 2px 7px; border-radius: 999px; background: rgba(148,163,184,.14); color: #cbd5e1; font-size: 11.5px; border: 1px solid var(--border-soft); }
 .mem-catena { list-style: none; margin: 6px 0 0; padding: 0; counter-reset: passo; }
@@ -2683,6 +2684,8 @@ footer {
     <button class="ghost" id="memoriaRic" type="button" title="Rigenera indice, grafo, wiki e atlante dai dati sul disco">⟳<span class="lbl-largo"> ricostruisci</span><span class="lbl-stretto"> rigenera</span></button>
     <button class="ghost" id="memoriaVistaPro" type="button" title="Passa alla proiezione: la nuvola dei frammenti per somiglianza di significato (stile TensorFlow Projector)">🌌<span class="lbl-largo"> proiezione</span></button>
     <!-- controlli della proiezione: visibili solo mentre quella vista è attiva -->
+    <button class="ghost icona" id="memProIndietro" type="button" hidden title="Frammento precedente nella cronologia (←)">←</button>
+    <button class="ghost icona" id="memProAvanti" type="button" hidden title="Frammento successivo nella cronologia (→)">→</button>
     <button class="ghost" id="memProModo" type="button" hidden title="Cambia lettura della proiezione: isolotti (t-SNE 2D) o globale (PCA 3D)">🏝<span class="lbl-largo"> isolotti</span></button>
     <button class="ghost icona" id="memProAdatta" type="button" hidden title="Rivedi tutta la nuvola">⤢</button>
     <button class="ghost icona" id="memProZoomOut" type="button" hidden title="Allontana">−</button>
@@ -9356,7 +9359,7 @@ function impostaVistaMemoria(modo) {
     const el = $(id);
     if (el) el.hidden = pro;
   }
-  for (const id of ["memProModo", "memProAdatta", "memProZoomOut", "memProZoomIn", "memProGira", "memProPng", "memProApri", "memProCalcola"]) {
+  for (const id of ["memProIndietro", "memProAvanti", "memProModo", "memProAdatta", "memProZoomOut", "memProZoomIn", "memProGira", "memProPng", "memProApri", "memProCalcola"]) {
     const el = $(id);
     if (el) el.hidden = !pro;
   }
@@ -9435,28 +9438,116 @@ function aggiornaControlliPro() {
   if (g) g.style.display = m === "3d" ? "" : "none";
 }
 
-async function selezionaFrammentoPro(p) {
+// --- cronologia della navigazione (come le frecce di un browser) ---------------------------
+// Esplorare è un cammino: si entra in un frammento, poi in un vicino, poi si torna indietro.
+const memoriaProStoria = [];
+let memoriaProStoriaIdx = -1;
+
+function memorizzaNellaStoria(p) {
+  if (memoriaProStoriaIdx >= 0 && memoriaProStoria[memoriaProStoriaIdx]?.id === p.id) return;
+  memoriaProStoria.splice(memoriaProStoriaIdx + 1);
+  memoriaProStoria.push({ id: p.id, titolo: p.titolo || p.file, file: p.file || "", ambito: p.ambito || "media" });
+  if (memoriaProStoria.length > 60) memoriaProStoria.shift();
+  memoriaProStoriaIdx = memoriaProStoria.length - 1;
+  aggiornaStoriaPro();
+}
+
+function aggiornaStoriaPro() {
+  const ind = $("memProIndietro"), av = $("memProAvanti");
+  if (ind) ind.disabled = memoriaProStoriaIdx <= 0;
+  if (av) av.disabled = memoriaProStoriaIdx < 0 || memoriaProStoriaIdx >= memoriaProStoria.length - 1;
+}
+
+function vaiNellaStoria(delta) {
+  const i = memoriaProStoriaIdx + delta;
+  if (i < 0 || i >= memoriaProStoria.length) return;
+  memoriaProStoriaIdx = i;
+  const voce = memoriaProStoria[i];
+  aggiornaStoriaPro();
+  const trovato = memoriaProVista?.selezionaPerId(voce.id);
+  if (trovato) selezionaFrammentoPro(trovato, { daStoria: true });
+}
+
+/** Il vettore di un frammento come anteprima: una riga di barre (le 256 dimensioni) e i numeri
+ *  che contano (norma, dimensioni più forti). Non è un grafico di dati: è la «firma» del punto. */
+async function disegnaVettorePro(id, contenitore) {
+  if (!contenitore) return;
+  try {
+    const r = await fetch("/api/memoria/frammento?id=" + encodeURIComponent(id));
+    if (!r.ok) return;
+    const f = await r.json();
+    const v = f.vettore;
+    if (!v?.valori?.length) return;
+    const valori = v.valori;
+    const max = valori.reduce((m, x) => Math.max(m, Math.abs(x)), 0) || 1;
+    const n = valori.length;
+    const gruppi = 64; // 64 barre: le 256 dimensioni a gruppi di 4 (media), leggibili a occhio
+    const passo = n / gruppi;
+    const barre = [];
+    for (let g = 0; g < gruppi; g++) {
+      let s = 0, c = 0;
+      for (let i = Math.floor(g * passo); i < Math.floor((g + 1) * passo); i++) { s += valori[i]; c++; }
+      barre.push(c ? s / c : 0);
+    }
+    const w = 240, h = 40, bw = w / gruppi;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h; c.style.width = "100%"; c.style.height = h + "px";
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "rgba(148,163,184,0.12)";
+    ctx.fillRect(0, h / 2, w, 1);
+    barre.forEach((val, i) => {
+      // la radice della frazione: con la scala lineare le dimensioni «normali» restano
+      // invisibili accanto alla più forte (misurata: la riga sembrava piatta)
+      const a = Math.sqrt(Math.min(1, Math.abs(val) / max));
+      const alto = (h / 2) * a;
+      ctx.fillStyle = val >= 0 ? "rgba(56,189,248,0.85)" : "rgba(251,113,133,0.85)";
+      ctx.fillRect(i * bw, val >= 0 ? h / 2 - alto : h / 2, Math.max(1, bw - 0.6), Math.max(1, alto));
+    });
+    const forti = valori.map((x, i) => [i, x]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+    contenitore.innerHTML = "";
+    contenitore.appendChild(c);
+    const riga = document.createElement("div");
+    riga.className = "dove";
+    riga.style.marginTop = "2px";
+    riga.textContent = "vettore: " + v.dim + " dimensioni · norma " + v.norma + " · più forti " +
+      forti.map(([i, x]) => "d" + i + "=" + x.toFixed(2)).join("  ");
+    contenitore.appendChild(riga);
+  } catch { /* l'anteprima del vettore è un di più: se manca, il resto resta */ }
+}
+
+async function selezionaFrammentoPro(p, { daStoria = false } = {}) {
   const d = $("memProDettaglio");
   memoriaProSel = p;
+  if (!daStoria) memorizzaNellaStoria(p);
   const et = memoriaProModulo?.ETICHETTE_AMBITO[p.ambito] || p.ambito;
   d.innerHTML =
     '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
     '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
-    '<div class="mem-vuoto">carico parole e vicini…</div>';
+    '<div class="mem-vuoto">carico testo, vettore, parole e vicini…</div>';
   try {
     // Le PAROLE chi sono: i termini del frammento pesati con l'idf dell'indice (quanto sono
     // rari nel corpus). È l'anteprima che mancava: si vede di cosa parla senza aprirlo.
-    const [rSim, rPar] = await Promise.all([
+    const [rSim, rPar, rFra] = await Promise.all([
       fetch("/api/memoria/simili?id=" + encodeURIComponent(p.id) + "&k=12"),
       fetch("/api/memoria/parole?id=" + encodeURIComponent(p.id) + "&k=12"),
+      fetch("/api/memoria/frammento?id=" + encodeURIComponent(p.id)),
     ]);
     const simili = rSim.ok ? await rSim.json() : [];
     const parole = rPar.ok ? (await rPar.json()).parole || [] : [];
+    const frammento = rFra.ok ? await rFra.json() : null;
     const indici = simili.map((s) => memoriaProVista.punti.findIndex((x) => x.id === s.id)).filter((i) => i >= 0);
     memoriaProVista.evidenziaVicini(indici);
+    const testo = frammento?.testo || "";
     d.innerHTML =
       '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
       '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
+      (testo
+        ? '<div class="mem-testo" id="memProTesto">' + escHtml(testo.slice(0, 260)) + (testo.length > 260 ? "…" : "") + "</div>" +
+          (testo.length > 260
+            ? '<button class="ghost" id="memProTestoPiu" type="button" style="margin:2px 0 6px;font-size:11.5px">leggi tutto</button>'
+            : "")
+        : "") +
+      '<div id="memProVettore" style="margin:4px 0 8px"></div>' +
       (parole.length
         ? '<div class="dove" style="margin-bottom:2px">parole che contano (idf):</div><div class="mem-parole">' +
           parole.map((x) => '<span class="mem-parola" title="peso ' + escHtml(x.peso) + '">' + escHtml(x.t) + "</span>").join("") + "</div>"
@@ -9466,6 +9557,12 @@ async function selezionaFrammentoPro(p) {
             '<li data-i="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + escHtml(s.titolo || s.file) + '</b><span class="dove">' + Math.round(s.similarita * 100) + '%</span></div><div class="dove">' + escHtml(s.file) + "</div></li>"
           ).join("") + "</ul>"
         : '<div class="mem-vuoto">nessun vicino trovato.</div>');
+    const leggi = $("memProTestoPiu");
+    if (leggi) leggi.onclick = () => {
+      $("memProTesto").textContent = testo;
+      leggi.remove();
+    };
+    disegnaVettorePro(p.id, $("memProVettore"));
     d.querySelectorAll("li[data-i]").forEach((li) => {
       li.style.cursor = "pointer";
       li.onclick = () => {
@@ -9594,6 +9691,32 @@ $("memDecDado").onclick = () => {
 for (const id of ["memDecTopK", "memDecTopP", "memDecT", "memDecPassi", "memDecDeriva", "memDecRip", "memDecSeed"]) {
   const el = $(id);
   if (el) el.addEventListener("input", () => { mostraValoriDec(); programmaGenerazioneDec(); });
+
+// --- navigazione dell'esplorazione: cronologia, tastiera, scorciatoie -----------------------
+function deselezionaFrammentoPro() {
+  memoriaProSel = null;
+  memoriaProVista?.seleziona(null);
+  memoriaProVista?.evidenziaVicini([]);
+  const d = $("memProDettaglio");
+  if (d) d.innerHTML = '<span class="mem-vuoto">Nessun frammento selezionato. Clicca un punto della nuvola: vedi testo, parole, vettore e vicini. Frecce ← → per la cronologia, «g» per la catena, «c» per centrare.</span>';
+}
+if ($("memProIndietro")) $("memProIndietro").onclick = () => vaiNellaStoria(-1);
+if ($("memProAvanti")) $("memProAvanti").onclick = () => vaiNellaStoria(1);
+aggiornaStoriaPro();
+
+document.addEventListener("keydown", (e) => {
+  if (document.body.dataset.tab !== "memoria") return;
+  const lay = $("memProLayout");
+  if (!lay || lay.hidden) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); vaiNellaStoria(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); vaiNellaStoria(1); }
+  else if (e.key === "Escape" && memoriaProSel) { e.preventDefault(); deselezionaFrammentoPro(); }
+  else if (e.key === "g" || e.key === "G") { if (memoriaProSel) generaDallaMemoria(); }
+  else if (e.key === "c" || e.key === "C") { if (memoriaProSel) memoriaProVista?.selezionaPerId(memoriaProSel.id); }
+});
 }
 mostraValoriDec();
 
