@@ -2226,6 +2226,112 @@ footer {
   #memProCanvas { flex: 0 0 auto; height: 58vh; min-height: 300px; }
   .mem-aside { width: auto; flex: none; border-left: 0; border-top: 1px solid var(--border-soft); }
 }
+
+<style id="tema-2026">
+/* ============================================================================
+   TEMA 2026 — revisione grafica (si toglie cancellando questo blocco: è tutto qui dentro)
+   ============================================================================
+   Critica da cui nasce (metodo design-craft, 7 passi):
+   - il fondo nero pieno non dà profondità: le superfici si staccano solo per bordo, e
+     al buio tutto pesa uguale. Riferimento (ricerca su dashboard scure 2026): canvas scuro
+     NON nero, superfici a gradini, hairline, gerarchia affidata a spazio e tipografia;
+   - l'accento era un GRADIENTE blu→viola ripetuto su tab, pulsanti e linea dell'header:
+     è il segnale da «generato in serie». Qui diventa un solo colore pieno;
+   - il testo della chat correva fino a 880 px (oltre 100 caratteri per riga): la misura
+     giusta per leggere è 65–75 caratteri;
+   - i pannelli non avevano luce in alto: un hairline chiaro di 1 px dà l'elevazione
+     senza ombre finte (che sul nero non si vedono comunque).
+   ============================================================================ */
+
+:root {
+  --bg: #04050 8;
+  --bg-soft: #080a0e;
+  --panel: #111620;
+  --panel-2: #171d28;
+  --panel-3: #1e2634;
+  --panel-4: #2b3546;
+  --border: #212a38;
+  --border-soft: #141a23;
+  --text: #e9eef7;
+  --text-soft: #c2cbdb;
+  --dim: #9da7ba;
+  --faint: #969fb2;   /* alzato: su --panel-4 (il gradino più chiaro) serve ≥ 4,5:1 */
+  --accent: #5b8cff;
+  --accent-2: #5b8cff;          /* l'accento è uno: il secondo resta per compatibilità */
+  --grad: var(--accent);         /* i punti che usavano il gradiente ora sono pieni */
+  --radius: 10px;
+  --radius-lg: 14px;
+  --hairline: inset 0 1px 0 rgba(255,255,255,.045);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+  --shadow: 0 8px 24px rgba(0,0,0,.45);
+  --shadow-lg: 0 20px 48px rgba(0,0,0,.55);
+}
+
+/* fondo: un alone appena percettibile in alto dà profondità senza fare disegno */
+body {
+  background:
+    radial-gradient(1100px 520px at 50% -12%, rgba(91,140,255,.055), transparent 72%),
+    radial-gradient(900px 400px at 100% 0%, rgba(139,92,255,.035), transparent 70%),
+    var(--bg);
+}
+
+/* l'accento è pieno: via il gradiente dalla riga dell'header, resta un hairline neutro */
+header::after {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.10), transparent);
+}
+
+/* elevazione: hairline chiaro in alto sui pannelli (invece di ombre che sul nero non si vedono) */
+header, .stats, .aside, .mem-aside, .panel, .card, .modal, .drawer {
+  box-shadow: var(--hairline);
+}
+.msg .bubble { box-shadow: var(--hairline); }
+
+/* tipografia: i titoli stringono di poco, le etichette respirano */
+h1, h2, h3, .brandname, .msg .titolo, .mem-dettaglio .titolo, .ename { letter-spacing: -0.012em; }
+h1, h2 { line-height: 1.18; }
+.stat .label, .mem-dettaglio .dove, th { letter-spacing: .085em; }
+
+/* misura di lettura: il testo della chat sta in 74 caratteri, non in 100 */
+.msg { max-width: min(100%, 74ch); }
+.msg.user { max-width: min(64ch, 100%); }
+
+/* stati: una sola curva e una sola durata per tutti i controlli */
+button, .tab, .pill, .select, input, textarea, summary {
+  transition:
+    background-color .16s cubic-bezier(.2,.7,.3,1),
+    border-color .16s cubic-bezier(.2,.7,.3,1),
+    color .16s cubic-bezier(.2,.7,.3,1),
+    box-shadow .16s cubic-bezier(.2,.7,.3,1),
+    opacity .16s cubic-bezier(.2,.7,.3,1);
+}
+.tab.active {
+  /* pill CHIARA, non piena d'accento: l'accento resta per le azioni (invia, salva) e per lo stato.
+   * La gerarchia del tab è posizione + superficie, non un bottone blu che compete col contenuto. */
+  background: #e8edf6;
+  color: #0a0e16;
+  box-shadow: 0 1px 2px rgba(0,0,0,.5);
+}
+.tabs { background: var(--panel); border-color: var(--border-soft); }
+.send, .fbtn.dl { box-shadow: 0 2px 10px rgba(91,140,255,.26); }
+.send:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(91,140,255,.30); }
+.ghost:hover, .tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tab:hover { background: none; }
+
+/* superfici del browser: caret e scrollbar portano la palette */
+textarea, input[type="text"], input[type="search"], input[type="number"] { caret-color: var(--accent); }
+* { scrollbar-width: thin; scrollbar-color: var(--panel-4) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { border-width: 2px; }
+
+/* superfici selezionate: un bordo che si accende invece di un riempimento pieno */
+.msg.user .bubble { border-color: color-mix(in srgb, var(--accent) 28%, var(--border)); }
+
+::selection { background: rgba(91,140,255,.34); }
+
+@media (prefers-reduced-motion: reduce) {
+  button, .tab, .pill, .select, input, textarea, summary { transition: none; }
+}
+</style>
 </style>
 </head>
 <body data-tab="chat">
