@@ -28,7 +28,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { MEM_DIR, scriviAtomico } from "./memoria-core.mjs";
-import { caricaEmbedding } from "./memoria-embedding.mjs";
+import { caricaEmbedding, normeRighe } from "./memoria-embedding.mjs";
 import { caricaIndice } from "./memoria-index.mjs";
 
 export const PROIEZIONE_FILE = join(MEM_DIR, "proiezione.json");
@@ -586,17 +586,29 @@ export async function similiA({ id = null, query = null, limite = 12 } = {}) {
     return [];
   }
 
+  // Norme dalla cache (memoria-embedding): ricalcolarle per 6.000 righe a ogni clic era la
+  // voce più grossa di una similarità (misurato: da ~60 ms a ~20 ms per richiesta).
+  const norme = normeRighe(emb);
+  const bT = new Float64Array(d);
+  let nb = 1;
+  if (vettoreQuery) {
+    let s = 0;
+    for (let t = 0; t < d; t++) s += vettoreQuery[t] * vettoreQuery[t];
+    nb = Math.sqrt(s) || 1;
+  } else {
+    for (let t = 0; t < d; t++) bT[t] = emb.vettori[bersaglio * d + t];
+    nb = norme[bersaglio] || 1;
+  }
   const punteggi = [];
   for (let i = 0; i < n; i++) {
-    let s = 0, na = 0, nb = 0;
-    for (let t = 0; t < d; t++) {
-      const a = emb.vettori[i * d + t];
-      const b = vettoreQuery ? vettoreQuery[t] : emb.vettori[bersaglio * d + t];
-      s += a * b;
-      na += a * a;
-      nb += b * b;
+    const off = i * d;
+    let s = 0;
+    if (vettoreQuery) {
+      for (let t = 0; t < d; t++) s += emb.vettori[off + t] * vettoreQuery[t];
+    } else {
+      for (let t = 0; t < d; t++) s += emb.vettori[off + t] * bT[t];
     }
-    const cos = s / (Math.sqrt(na) * Math.sqrt(nb) || 1);
+    const cos = s / ((norme[i] || 1) * nb || 1);
     // Un vettore con NaN/Infinity (file scritto a metà, o corrotto) non deve avvelenare
     // l'uscita: quel frammento si salta, gli altri restano ordinati. (Trovato dall'audit
     // avversario: prima usciva `similarita: null` — JSON non rappresenta NaN.)

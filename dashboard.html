@@ -2186,9 +2186,10 @@ footer {
 .mem-numeri b { color: #fff; font-variant-numeric: tabular-nums; }
 .mem-cieca { color: #fb7185; }
 .mem-cieca.ok { color: #34d399; }
-.mem-dec-controls { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 6px; }
-.mem-dec-controls label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted, #64748b); }
-.mem-dec-controls .select { min-width: 0; padding: 4px 6px; font-size: 12px; }
+.mem-dec-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-bottom: 8px; }
+.mem-dec-controls label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted, #64748b); }
+.mem-dec-controls label > output { color: #fbbf24; font-variant-numeric: tabular-nums; float: right; font-size: 10.5px; }
+.mem-dec-controls input[type="range"] { width: 100%; min-width: 0; height: 14px; accent-color: #fbbf24; }
 .mem-parole { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .mem-parola { padding: 2px 7px; border-radius: 999px; background: rgba(148,163,184,.14); color: #cbd5e1; font-size: 11.5px; border: 1px solid var(--border-soft); }
 .mem-catena { list-style: none; margin: 6px 0 0; padding: 0; counter-reset: passo; }
@@ -2731,14 +2732,20 @@ footer {
       <h3>Decoder · il prossimo ricordo</h3>
       <div class="mem-decoder">
         <div class="mem-dec-controls">
-          <label>top-k<select class="select" id="memDecTopK"><option>4</option><option selected>8</option><option>12</option><option>20</option></select></label>
-          <label>top-p<select class="select" id="memDecTopP"><option>0.7</option><option selected>0.9</option><option>0.95</option><option>1</option></select></label>
-          <label>temp<select class="select" id="memDecT"><option>0.2</option><option>0.5</option><option selected>0.7</option><option>1</option><option>1.5</option></select></label>
-          <label>passi<select class="select" id="memDecPassi"><option>3</option><option selected>6</option><option>12</option></select></label>
-          <label>seed<input class="select" id="memDecSeed" type="number" min="0" max="999999999" value="7" style="width:74px;min-width:0" /></label>
+          <label>top-k <output id="memDecTopKV">8</output><input type="range" id="memDecTopK" min="1" max="30" step="1" value="8" /></label>
+          <label>top-p <output id="memDecTopPV">0.90</output><input type="range" id="memDecTopP" min="0.05" max="1" step="0.05" value="0.9" /></label>
+          <label>temperatura <output id="memDecTV">0.70</output><input type="range" id="memDecT" min="0.05" max="2" step="0.05" value="0.7" /></label>
+          <label>passi <output id="memDecPassiV">6</output><input type="range" id="memDecPassi" min="1" max="12" step="1" value="6" /></label>
+          <label>deriva <output id="memDecDerivaV">0.60</output><input type="range" id="memDecDeriva" min="0" max="1" step="0.1" value="0.6" /></label>
+          <label>ripetizione <output id="memDecRipV">1.20</output><input type="range" id="memDecRip" min="1" max="2" step="0.05" value="1.2" /></label>
+          <label>seed <input class="select" id="memDecSeed" type="number" min="0" max="999999999" value="7" style="width:76px;min-width:0" /></label>
         </div>
-        <button class="ghost" id="memDecGenera" type="button" style="margin:2px 0 8px">▶ genera dalla memoria</button>
-        <div class="mem-dettaglio" id="memDecEsito"><span class="mem-vuoto">Scegli un frammento, poi premi «genera»: il decoder distribuisce i prossimi ricordi sugli embedding e ne campiona una catena — come un LLM con temperatura, top-k e top-p, ma i «token» sono frammenti della memoria.</span></div>
+        <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px">
+          <button class="ghost" id="memDecGenera" type="button">▶ genera</button>
+          <button class="ghost" id="memDecDado" type="button" title="un altro seed a caso: un'altra catena, stessi parametri">🎲 un altro cammino</button>
+          <span class="dove" id="memDecStato"></span>
+        </div>
+        <div class="mem-dettaglio" id="memDecEsito"><span class="mem-vuoto">Scegli un frammento: la catena si aggiorna da sola muovendo i parametri — come un LLM con temperatura, top-k e top-p, ma i «token» sono frammenti della memoria. Ogni passo ha la sua probabilità; clicca un passo o muovi la temperatura per cambiare strada.</span></div>
       </div>
     </aside>
   </div>
@@ -9467,6 +9474,9 @@ async function selezionaFrammentoPro(p) {
         if (trovato) selezionaFrammentoPro(trovato);
       };
     });
+    // La catena parte da sola: appena scegli un frammento la vedi, e ogni parametro che muovi la
+    // rifà (senza premere nulla). Il pulsante «genera» resta per rifare a parità di parametri.
+    programmaGenerazioneDec(true);
   } catch {
     d.innerHTML = '<div class="titolo">' + escHtml(p.titolo || p.file) + '</div><div class="mem-vuoto">vicini non caricabili.</div>';
   }
@@ -9477,35 +9487,72 @@ async function selezionaFrammentoPro(p) {
  * Dato il frammento scelto, chiede all'API la distribuzione sul «prossimo ricordo» (top-k,
  * top-p, temperatura, seed) e la catena campionata; la disegna e accende i punti sul canvas.
  */
+// --- parametri del decoder: slider che aggiornano la catena in TEMPO REALE -------------------
+// Ogni parametro si legge dal DOM, si mostra accanto allo slider e rimanda una richiesta
+// (con debounce, annullando quella in volo): muovendo la temperatura si vede la catena cambiare
+// sotto gli occhi, senza premere nulla.
+let memoriaDecTimer = null;
+let memoriaDecAbort = null;
+let memoriaDecAttivo = false; // l'utente ha già generato: i cambi di parametro rifanno la catena
+
+function leggiParametriDec() {
+  const v = (id) => Number($(id).value);
+  return {
+    topk: v("memDecTopK"), topp: v("memDecTopP"), temp: v("memDecT"),
+    passi: v("memDecPassi"), deriva: v("memDecDeriva"), rip: v("memDecRip"),
+    seed: String($("memDecSeed").value ?? "7"),
+  };
+}
+
+function mostraValoriDec() {
+  const p = leggiParametriDec();
+  const w = (id, testo) => { const el = $(id); if (el) el.textContent = testo; };
+  w("memDecTopKV", String(p.topk));
+  w("memDecTopPV", p.topp.toFixed(2));
+  w("memDecTV", p.temp.toFixed(2));
+  w("memDecPassiV", String(p.passi));
+  w("memDecDerivaV", p.deriva.toFixed(2));
+  w("memDecRipV", p.rip.toFixed(2));
+}
+
+/** Rimanda la generazione: 130 ms di quiete, poi una sola richiesta. */
+function programmaGenerazioneDec(immediato = false) {
+  clearTimeout(memoriaDecTimer);
+  if (!memoriaProSel) return;
+  if (immediato) generaDallaMemoria();
+  else memoriaDecTimer = setTimeout(() => generaDallaMemoria(), 130);
+}
+
 async function generaDallaMemoria() {
   const esito = $("memDecEsito");
+  const stato = $("memDecStato");
   if (!memoriaProSel) {
     esito.innerHTML = '<span class="mem-vuoto">Scegli prima un frammento sulla nuvola: il decoder parte da lì.</span>';
     return;
   }
-  const qs = new URLSearchParams({
-    id: String(memoriaProSel.id),
-    passi: $("memDecPassi").value,
-    topk: $("memDecTopK").value,
-    topp: $("memDecTopP").value,
-    temp: $("memDecT").value,
-    seed: String($("memDecSeed").value ?? "7"),
-  });
-  esito.innerHTML = '<span class="mem-vuoto">genero…</span>';
+  memoriaDecAttivo = true;
+  mostraValoriDec();
+  memoriaDecAbort?.abort();
+  const ac = new AbortController();
+  memoriaDecAbort = ac;
+  const p = leggiParametriDec();
+  const qs = new URLSearchParams({ id: String(memoriaProSel.id), ...p });
+  stato.textContent = "calcolo…";
   try {
-    const r = await fetch("/api/memoria/genera?" + qs.toString());
+    const r = await fetch("/api/memoria/genera?" + qs.toString(), { signal: ac.signal });
     const d = await r.json();
+    if (ac.signal.aborted) return;
     if (!d.ok) {
       esito.innerHTML = '<span class="mem-cieca">' + escHtml(d.motivo || "generazione non riuscita") + "</span>";
       return;
     }
     const punti = memoriaProVista?.punti || [];
     const indici = d.sequenza.map((s) => punti.findIndex((x) => x.id === s.id)).filter((i) => i >= 0);
-    memoriaProVista?.evidenziaVicini(indici);
+    memoriaProVista?.evidenziaCatena(indici);
     const pr = d.parametri || {};
     const chip = (n, v) => '<span class="mem-parola">' + n + " " + escHtml(String(v)) + "</span>";
     esito.innerHTML =
-      '<div class="mem-parole">' + chip("top-k", pr.topK) + chip("top-p", pr.topP) + chip("temp", pr.temperatura) + chip("passi", pr.passi) + chip("seed", pr.seed) + "</div>" +
+      '<div class="mem-parole">' + chip("top-k", pr.topK) + chip("top-p", pr.topP) + chip("temp", pr.temperatura) + chip("passi", pr.passi) + chip("deriva", pr.deriva) + chip("seed", pr.seed) + "</div>" +
       (d.sequenza.length
         ? '<div class="dove">catena campionata:</div><ol class="mem-catena">' +
           d.sequenza.map((s, i) =>
@@ -9529,10 +9576,26 @@ async function generaDallaMemoria() {
       };
     });
   } catch (e) {
+    if (e?.name === "AbortError") return; // una richiesta più nuova ha preso il posto di questa
     esito.innerHTML = '<span class="mem-cieca">decoder non raggiungibile: ' + escHtml(String(e.message || e)) + "</span>";
+  } finally {
+    if (memoriaDecAbort === ac) {
+      memoriaDecAbort = null;
+      if (stato) stato.textContent = "";
+    }
   }
 }
 $("memDecGenera").onclick = () => generaDallaMemoria();
+$("memDecDado").onclick = () => {
+  // un altro cammino: cambia solo il seme, i parametri restano quelli scelti
+  $("memDecSeed").value = String(Math.floor(Math.random() * 1e6));
+  generaDallaMemoria();
+};
+for (const id of ["memDecTopK", "memDecTopP", "memDecT", "memDecPassi", "memDecDeriva", "memDecRip", "memDecSeed"]) {
+  const el = $(id);
+  if (el) el.addEventListener("input", () => { mostraValoriDec(); programmaGenerazioneDec(); });
+}
+mostraValoriDec();
 
 $("memoriaVistaPro").onclick = () => impostaVistaMemoria(memoriaProModo === "proiezione" ? "grafo" : "proiezione");
 $("memProModo").onclick = () => { memoriaProVista?.toggleModo(); aggiornaControlliPro(); };

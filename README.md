@@ -275,9 +275,11 @@ che fra il 1° e l'8° vicino il salto di coseno è solo 0,013–0,041, e senza 
 per costruzione), poi softmax con temperatura → top-k → top-p (nucleo) → estrazione con seed
 riproducibile. Lo stato avanza mescolandosi col frammento scelto (`deriva`: 0 = elenco di vicini,
 1 = catena pura). Nel pannello si sceglie un punto, si vedono le **parole che contano** (termini del
-frammento pesati con l'idf dell'indice) e i vicini, e premendo «genera» si legge la **catena
-campionata** con la probabilità di ogni passo e, in un tendina, la distribuzione del primo passo
-prima della scelta. Stessi parametri e stesso seed → stessa catena. API:
+frammento pesati con l'idf dell'indice) e i vicini; la catena compare **da sola** e **si aggiorna in
+tempo reale** muovendo gli slider (top-k, top-p, temperatura, passi, deriva, ripetizione, seed): il
+calcolo è ~30 ms sull'indice vero, la richiesta in volo viene annullata e rifatta dopo 130 ms di
+quiete. Sul disegno la catena si legge come un **percorso numerato** (1 → 2 → 3…). Stessi parametri
+e stesso seed → stessa catena. API:
 `/api/memoria/genera?id=…|q=…&topk=&topp=&temp=&passi=&seed=` e `/api/memoria/parole?id=&k=`.
 È un'analogia dichiarata, non un modello addestrato: non conosce grammatica né verità, conosce la
 geometria degli embedding.

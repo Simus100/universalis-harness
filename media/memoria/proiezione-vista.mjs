@@ -72,6 +72,7 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
     ricerca: "",
     trovati: new Set(), // indici che corrispondono alla ricerca
     vicini: new Set(), // indici dei vicini per significato del selezionato
+    catena: [], // il percorso del decoder: indici in ordine di passo
     adattata: false,
   };
 
@@ -195,6 +196,15 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
 
   function evidenziaVicini(indici) {
     vista.vicini = new Set(indici);
+    vista.catena = [];
+    render();
+  }
+
+  /** Il percorso del decoder: i punti in ordine di passo. Si disegna come una linea numerata,
+   *  così si legge la catena (1 → 2 → 3…) senza leggere il pannello. */
+  function evidenziaCatena(indici) {
+    vista.catena = Array.isArray(indici) ? indici.slice(0, 24) : [];
+    vista.vicini = new Set(vista.catena);
     render();
   }
 
@@ -235,8 +245,7 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
       if (ricercaAttiva && vista.trovati.has(i)) return false;
       if (vista.selezionato === i) return false;
       if (vista.vicini.has(i)) return false;
-      return true;
-    };
+      return true;    };
 
     // raggruppa per ambito per ridurre i cambi di fillStyle
     const perAmbito = new Map();
@@ -292,6 +301,42 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
       ctx.beginPath();
       ctx.arc(a.s.x, a.s.y, a.r, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // il percorso del decoder: linea fra i passi e il numero accanto al punto
+    if (vista.catena.length > 1) {
+      ctx.strokeStyle = "rgba(251,191,36,0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      vista.catena.forEach((i, ordine) => {
+        const s = schermo(punti[i]);
+        if (ordine === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (vista.catena.length) {
+      ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      vista.catena.forEach((i, ordine) => {
+        const s = schermo(punti[i]);
+        const testo = String(ordine + 1);
+        const w = ctx.measureText(testo).width + 8;
+        ctx.fillStyle = ordine === 0 ? "rgba(251,191,36,0.95)" : "rgba(15,19,30,0.9)";
+        ctx.strokeStyle = "rgba(251,191,36,0.95)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(s.x - w / 2, s.y - 8, w, 16, 6);
+        else ctx.rect(s.x - w / 2, s.y - 8, w, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ordine === 0 ? "#0b1220" : "#fde68a";
+        ctx.fillText(testo, s.x, s.y + 1);
+      });
+      ctx.textAlign = "left";
     }
 
     // etichetta del selezionato (titolo) in alto a sinistra
@@ -414,6 +459,7 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
     seleziona,
     selezionaPerId,
     evidenziaVicini,
+    evidenziaCatena,
     cerca,
     toggleRotazione,
     toggleAmbito(id) {

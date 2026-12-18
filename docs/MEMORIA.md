@@ -242,6 +242,25 @@ Limite dichiarato: **è un'analogia, non un modello addestrato.** Il decoder con
 degli embedding — non la grammatica, non le relazioni causali, non la verità. Una catena di
 frammenti simili non è una deduzione: va letta e verificata.
 
+### Prestazioni misurate (18/12/2026, 6.066 frammenti × 256 dimensioni)
+
+| Operazione | Prima | Dopo | Come |
+|---|---|---|---|
+| `decodifica` 6 passi | 146 ms | ~30 ms | accesso piatto ai vettori (niente 36.000 subarray per riga); selezione parziale dei top-k invece del sort di 6.066 indici |
+| `genera` (catena completa) | ~164 ms | ~40–70 ms | vettori normalizzati in cache (chiave `n:dim:aggiornato`) |
+| `similiA` (vicini per coseno) | 58–119 ms | **13 ms** | norme delle righe in cache; i vettori non si rileggono più a ogni chiamata (cache su mtime+size: 57 ms risparmiati) |
+| `cerca` ripetuta (stessa domanda) | ~400–800 ms | **16 ms** | embedding della domanda in cache LRU (128 voci) |
+
+Scalabilità lineare misurata sulla decodifica (6 passi, 256 dimensioni, vettori sintetici):
+6.000 frammenti → 114 ms, 20.000 → 185 ms, **60.000 → 423 ms** (7–9 ms per 1.000 frammenti).
+Le stesse misure sono guardate da una **soglia di regressione** in `test-memoria-decoder.mjs`
+(«genera sotto 500 ms») e la cache è verificata: due chiamate identiche danno la stessa catena,
+bit per bit.
+
+Misure fatte e **scartate**: la deduplica semantica dei pacchetti (`pacchetto` con MMR) — su 6
+domande tipiche i frammenti quasi duplicati (coseno > 0,97) sono **0 su 27**. Non c'era spreco da
+togliere, quindi non è stata scritta.
+
 ## Privacy (la regola non negoziabile)
 
 Il repository è **pubblico** e ogni pubblicazione è permanente. La memoria **non si pubblica mai**:

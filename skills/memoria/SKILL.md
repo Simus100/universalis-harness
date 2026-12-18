@@ -127,6 +127,8 @@ penalità di ripetizione e un **seed** che rende la catena riproducibile.
   l'idf dell'indice) e i vicini con la loro percentuale → premi «genera dalla memoria».
 - La catena si legge come una sequenza con la **probabilità di ogni passo**; cliccando un passo si va
   a quel frammento (e le altre scelte restano evidenziate sulla nuvola).
+- **La catena si aggiorna in tempo reale** muovendo gli slider (top-k, top-p, temperatura, passi,
+  deriva, ripetizione, seed): parte da sola appena scegli un frammento.
 - Per l'agente: `GET /api/memoria/genera?id=<frammento>&topk=8&topp=0.9&temp=0.7&passi=6&seed=7`
   (oppure `?q=<domanda>`); le parole: `GET /api/memoria/parole?id=<frammento>&k=12`.
 - **È un'analogia, non un modello**: il decoder conosce la geometria degli embedding, non la

@@ -18,7 +18,7 @@
  * a «nessun risultato semantico» — il chiamante resta sul BM25 e la ricerca funziona lo stesso.
  */
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { MEM_DIR, scriviAtomico } from "./memoria-core.mjs";
 
@@ -111,10 +111,18 @@ export function coseno(a, b) {
   return prodotto(a, b) / (norma(a) * norma(b));
 }
 
-/** Carica meta + vettori dal disco. null se non c'è (o se sono incoerenti). */
+/** Carica meta + vettori dal disco. null se non c'è (o se sono incoerenti).
+ *  CON CACHE PER IMPRONTA: prima rileggeva 6 MB e ricopiava 1,5 milioni di float a OGNI
+ *  chiamata (misurato: 57 ms per clic, per una similarità che ne dura 20). La chiave sono
+ *  mtime e dimensione DEI DUE FILE: se qualcosa viene riscritto, la cache si scarta da sé. */
+let cacheEmb = null;
 export async function caricaEmbedding() {
   try {
     if (!existsSync(EMB_META) || !existsSync(EMB_VETTORI)) return null;
+    const m = statSync(EMB_META);
+    const v = statSync(EMB_VETTORI);
+    const chiave = `${m.mtimeMs}:${m.size}:${v.mtimeMs}:${v.size}`;
+    if (cacheEmb && cacheEmb.chiave === chiave) return cacheEmb.valore;
     const meta = JSON.parse(await readFile(EMB_META, "utf8"));
     const buf = await readFile(EMB_VETTORI);
     const dim = Number(meta.dim) || EMB_DIM;
@@ -123,7 +131,9 @@ export async function caricaEmbedding() {
     // copia in un Float32Array allineato: il buffer di readFile non è garantito allineato
     const vettori = new Float32Array(n * dim);
     for (let i = 0; i < n * dim; i++) vettori[i] = buf.readFloatLE(i * 4);
-    return { meta, vettori, dim, n };
+    const valore = { meta, vettori, dim, n };
+    cacheEmb = { chiave, valore };
+    return valore;
   } catch {
     return null;
   }
@@ -240,16 +250,68 @@ export async function aggiornaEmbedding(indice, { progresso = null, segnale } = 
 }
 
 /** Coseno fra la query `q` (norma `qnorm`) e la riga `off` di `vettori`: divide per la norma
- *  del DOCUMENTO, che i vettori di Gemini non hanno costante. Puro: verificabile nei test. */
-export function cosenoRiga(q, qnorm, vettori, off, dim) {
+ *  del DOCUMENTO, che i vettori di Gemini non hanno costante. Puro: verificabile nei test.
+ *  `dn` (norma della riga) può essere già nota: con 6.000 frammenti ricalcolarla a ogni
+ *  chiamata costava la parte più grossa della ricerca semantica. */
+export function cosenoRiga(q, qnorm, vettori, off, dim, dn = null) {
   let s = 0;
-  let dn = 0;
+  if (dn !== null) {
+    for (let j = 0; j < dim; j++) s += q[j] * vettori[off + j];
+    return s / (qnorm * (dn || 1));
+  }
+  let d2 = 0;
   for (let j = 0; j < dim; j++) {
     const v = vettori[off + j];
     s += q[j] * v;
-    dn += v * v;
+    d2 += v * v;
   }
-  return s / (qnorm * (Math.sqrt(dn) || 1));
+  return s / (qnorm * (Math.sqrt(d2) || 1));
+}
+
+/** Norme delle righe, tenute da parte finché i vettori non cambiano. `similiA` e la ricerca
+ *  semantica le ricalcolavano 6.000 volte a ogni chiamata. La chiave include n, dim e la data
+ *  di aggiornamento: se il file viene riscritto, la cache si scarta da sé. */
+const cacheNorme = new Map();
+export function normeRighe({ meta, vettori, n, dim }) {
+  const chiave = `${n}:${dim}:${meta?.aggiornato || ""}`;
+  const fatta = cacheNorme.get(chiave);
+  if (fatta) return fatta;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const off = i * dim;
+    let s = 0;
+    for (let t = 0; t < dim; t++) s += vettori[off + t] * vettori[off + t];
+    out[i] = Math.sqrt(s) || 1;
+  }
+  if (cacheNorme.size > 4) cacheNorme.clear(); // non cresce all'infinito
+  cacheNorme.set(chiave, out);
+  return out;
+}
+
+/**
+ * L'embedding di una DOMANDA, con cache (LRU tenue, 128 voci).
+ * Ogni ricerca fa una chiamata di rete (~270–500 ms, e si paga): se la stessa domanda torna
+ * — un ciclo dell'agente che riprova, la stessa scheda nella dashboard — la seconda volta
+ * deve costare zero. Stesso testo e stesso task → stesso vettore, quindi la cache è esatta.
+ */
+const cacheQuery = new Map(); // chiave -> Float32Array
+const MAX_CACHE_QUERY = 128;
+export async function embeddingQuery(testo, { task = EMB_TASK_QUERY } = {}) {
+  const t = String(testo || "");
+  const chiave = task + "\u0000" + t;
+  const inCache = cacheQuery.get(chiave);
+  if (inCache) {
+    // rinfresca la posizione (LRU): rimetti in coda
+    cacheQuery.delete(chiave);
+    cacheQuery.set(chiave, inCache);
+    return inCache;
+  }
+  const q = (await embedTesti([t], { task, segnale: AbortSignal.timeout(TETTO_QUERY_MS) }))?.[0];
+  if (q && q.length) {
+    if (cacheQuery.size >= MAX_CACHE_QUERY) cacheQuery.delete(cacheQuery.keys().next().value);
+    cacheQuery.set(chiave, q);
+  }
+  return q;
 }
 
 /** I primi `limite` frammenti più simili alla query: [[docId, coseno], …] oppure []. */
@@ -257,16 +319,17 @@ export async function cercaSemantica(indice, query, limite = 30) {
   try {
     const emb = await caricaEmbedding();
     if (!emb || !emb.n) return [];
-    const q = (await embedTesti([String(query || "")], { task: EMB_TASK_QUERY, segnale: AbortSignal.timeout(TETTO_QUERY_MS) }))?.[0];
+    const q = await embeddingQuery(query);
     if (!q || q.length !== emb.dim) return [];
     const qnorm = norma(q);
+    const norme = normeRighe(emb);
     const punteggi = [];
     for (let i = 0; i < emb.n; i++) {
       // COSENO VERO (vedi cosenoRiga): prima si divideva solo per la norma della domanda —
       // non era un coseno, e i frammenti con vettore più lungo vincevano a prescindere dal
       // significato (misurato: «quanto costa mantenere la macchina accesa» rispondeva con i
       // template KDP; dopo la correzione, con i documenti sui costi).
-      punteggi.push([i, cosenoRiga(q, qnorm, emb.vettori, i * emb.dim, emb.dim)]);
+      punteggi.push([i, cosenoRiga(q, qnorm, emb.vettori, i * emb.dim, emb.dim, norme[i])]);
     }
     punteggi.sort((a, b) => b[1] - a[1]);
     // i vettori sono indicizzati per ID di frammento: si rimappa sulla posizione nell'indice

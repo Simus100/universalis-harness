@@ -186,6 +186,29 @@ console.log("7) catena sugli embedding veri (e nessuna scrittura)");
   prova("genera NON scrive sui file degli embedding", impronta() === prima);
 }
 
+console.log("8) soglie di tempo: il decoder deve restare veloce quanto basta al tempo reale");
+{
+  // Non è una gara di velocità: è una GUARDIA di regressione. Misurato il 18/12/2026 su 6.066
+  // frammenti: decodifica 6 passi ~30 ms (era 146 ms prima di togliere i subarray per riga e
+  // di sostituire il sort di 6.000 indici con una selezione parziale), genera completa ~50 ms,
+  // similarità ~15 ms. Le soglie sono ~5× il misurato: scattano solo se qualcosa peggiora
+  // davvero (una macchina lenta le sfiora, un algoritmo piu' lento le supera di netto).
+  const emb = await caricaEmbedding();
+  if (emb?.n) {
+    const t0 = Date.now();
+    const r = await genera({ id: 12, passi: 6, topK: 8, topP: 0.9, temperatura: 0.7, seed: 11 });
+    const ms = Date.now() - t0;
+    prova("genera (6 passi, 6.000 frammenti) sotto 500 ms", r.ok && ms < 500, `${ms} ms`);
+    const t1 = Date.now();
+    const r2 = await genera({ id: 12, passi: 6, topK: 8, topP: 0.9, temperatura: 0.7, seed: 11 });
+    const ms2 = Date.now() - t1;
+    prova("la seconda volta è in cache: sotto 200 ms", ms2 < 200, `${ms2} ms`);
+    prova("la cache non cambia il risultato: stessa catena, stesse probabilità", JSON.stringify(r.sequenza) === JSON.stringify(r2.sequenza));
+  } else {
+    console.log("  (embedding assenti: soglie non misurate)");
+  }
+}
+
 console.log(falliti.length ? `\n✘ decoder: ${falliti.length} controlli falliti su ${ok + falliti.length}` : `\n✓ decoder: ${ok} controlli superati`);
 if (falliti.length) for (const f of falliti) console.log("   - " + f);
 process.exit(falliti.length ? 1 : 0);
