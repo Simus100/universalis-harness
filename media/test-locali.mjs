@@ -49,7 +49,8 @@ const VERDI = [
   { file: "test-ui.mjs", cosa: "frontend: notifiche e storico prompt, senza browser" },
   { file: "test-provider-google.mjs", cosa: "Google: filtro del selettore, default immagine, forme delle decisioni" },
   { file: "test-memoria-proiezione.mjs", cosa: "proiezione della memoria: PCA, t-SNE sparso, kNN, similarità e integrità" },
-  { file: "test-memoria-audit.mjs", cosa: "audit avversario della memoria: file corrotti, input ostili, scritture concorrenti (in sandbox)" }
+  { file: "test-memoria-audit.mjs", cosa: "audit avversario della memoria: file corrotti, input ostili, scritture concorrenti (in sandbox)" },
+  { file: "test-memoria-decoder.mjs", cosa: "decoder della memoria: softmax, top-k, top-p, temperatura, ripetizione, seed, parole chiave, input ostili" }
 ];
 
 /** Rossi oggi, con il motivo. Restano fuori dal gate finché non si riparano. */

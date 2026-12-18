@@ -44,8 +44,9 @@ import { createMemoriaExtension } from "./media/memoria/memoria-tool.mjs";
 import { datiVista as memoriaVista, graphQuery as memoriaGraphQuery, schedaNodo as memoriaScheda } from "./media/memoria/memoria-graph.mjs";
 import { leggiWiki as memoriaWiki, linkRotti as memoriaLinkRotti } from "./media/memoria/memoria-wiki.mjs";
 import { ricostruisci as memoriaRicostruisci, aggiornaDopoSessione as memoriaArchiviaSessione } from "./media/memoria/memoria-build.mjs";
-import { pacchetto as memoriaPacchetto, statoMemoria as memoriaStato, indiceDaAggiornare as memoriaIndiceDaAggiornare } from "./media/memoria/memoria-index.mjs";
+import { pacchetto as memoriaPacchetto, statoMemoria as memoriaStato, indiceDaAggiornare as memoriaIndiceDaAggiornare, caricaIndice as memoriaIndice } from "./media/memoria/memoria-index.mjs";
 import { proiezione as memoriaProiezione, statoProiezione as memoriaStatoProiezione, similiA as memoriaSimili } from "./media/memoria/memoria-proiezione.mjs";
+import { genera as memoriaGenera, paroleChiave as memoriaParole } from "./media/memoria/memoria-decoder.mjs";
 import { createDecisionMService } from "./media/decision-m-service.mjs";
 import { analizza as analizzaTimestral, createTimestralClient, GRANULARITA as TIMESTRAL_GRANULARITA, parseCsv as parseTimestralCsv, SIZES as TIMESTRAL_TAGLIE } from "./media/timestral-client.mjs";
 import { createTimestralExtension } from "./media/timestral-tool.mjs";
@@ -5570,6 +5571,48 @@ const server = http.createServer(async (req, res) => {
       const r = await memoriaProiezione({ forza: true }).catch((e) => ({ ok: false, motivo: String(e?.message || e) }));
       if (r.ok) proiezioneFresco().catch(() => {});
       return json(res, r.ok ? 200 : 500, { ok: !!r.ok, n: r.n, totale: r.totale, motivo: r.motivo, metodo: r.metodo });
+    }
+
+    // Il DECODER della memoria: dal frammento scelto (o da una domanda) distribuisce il
+    // «prossimo ricordo» sugli embedding e ne campiona una catena con temperatura, top-k,
+    // top-p e penalità di ripetizione — come un LLM, ma i token sono frammenti.
+    if (req.method === "GET" && url.pathname === "/api/memoria/genera") {
+      const id = url.searchParams.get("id");
+      const q = (url.searchParams.get("q") || "").trim();
+      if ((id === null || id === "") && !q) return json(res, 400, { error: "manca id oppure q" });
+      // ATTENZIONE: Number(null) !== NaN, è 0. Un parametro ASSENTE diventava 0 e, dopo il
+      // taglio ai limiti, «ripetizione» finiva a 1 e «deriva» a 0 — e la catena ripeteva sé
+      // stessa perché lo stato non si muoveva più. Ogni parametro va letto per quello che è:
+      // se manca, vale il default.
+      const num = (nome, min, max, def) => {
+        const s = url.searchParams.get(nome);
+        if (s === null || s === "") return def;
+        const v = Number(s);
+        return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+      };
+      const r = await memoriaGenera({
+        id: id !== null && id !== "" ? id : null,
+        query: q || null,
+        passi: num("passi", 1, 12, 6),
+        topK: num("topk", 1, 30, 8),
+        topP: num("topp", 0.05, 1, 0.9),
+        temperatura: num("temp", 0.05, 2, 0.7),
+        ripetizione: num("rip", 1, 2, 1.2),
+        deriva: num("deriva", 0, 1, 0.6),
+        seed: num("seed", 0, 1e9, 7),
+      }).catch((e) => ({ ok: false, motivo: String(e?.message || e), sequenza: [], coda: [] }));
+      return json(res, r.ok ? 200 : 422, r);
+    }
+
+    // Le parole significative di un frammento (pesate con l'idf dell'indice).
+    if (req.method === "GET" && url.pathname === "/api/memoria/parole") {
+      const idRaw = url.searchParams.get("id");
+      // Number(null) è 0: senza questo controllo «manca id» rispondeva per il frammento 0.
+      const id = Number(idRaw);
+      if (idRaw === null || idRaw === "" || !Number.isFinite(id)) return json(res, 400, { error: "manca id numerico" });
+      const k = Math.min(30, Math.max(1, Number(url.searchParams.get("k")) || 10));
+      const indice = await memoriaIndice().catch(() => null);
+      return json(res, 200, { id, parole: memoriaParole(indice, id, k) });
     }
 
     // Vicini per significato di un frammento (`id`) o di una domanda (`q`).

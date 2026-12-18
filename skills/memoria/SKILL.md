@@ -115,6 +115,23 @@ diretto per rispondere a «cos'altro abbiamo scritto su questo»;
 Per l'agente la stessa somiglianza è servita da `GET /api/memoria/simili?id=<frammento>&k=12`
 (per domanda: `?q=...`), che degrada a vuoto senza chiave Gemini come la ricerca semantica.
 
+## Il DECODER: dal frammento al «prossimo ricordo»
+
+La proiezione dice quanto due frammenti sono simili; il **decoder** fa un passo in più, come un LLM
+che genera: dallo stato (l'embedding del frammento scelto) calcola una **distribuzione su tutti i
+frammenti** e ne campiona una **catena** — con **temperatura** (bassa = quasi sempre il più simile,
+alta = anche i lontani), **top-k** (quanti candidati), **top-p** (quanta probabilità coprire),
+penalità di ripetizione e un **seed** che rende la catena riproducibile.
+
+- Nel pannello: scegli un punto → vedi le **parole che contano** (termini del frammento pesati con
+  l'idf dell'indice) e i vicini con la loro percentuale → premi «genera dalla memoria».
+- La catena si legge come una sequenza con la **probabilità di ogni passo**; cliccando un passo si va
+  a quel frammento (e le altre scelte restano evidenziate sulla nuvola).
+- Per l'agente: `GET /api/memoria/genera?id=<frammento>&topk=8&topp=0.9&temp=0.7&passi=6&seed=7`
+  (oppure `?q=<domanda>`); le parole: `GET /api/memoria/parole?id=<frammento>&k=12`.
+- **È un'analogia, non un modello**: il decoder conosce la geometria degli embedding, non la
+  grammatica né la verità. Una catena di frammenti simili **non** è una deduzione: verificare.
+
 La stessa lettura è disponibile come pagina autonoma: `/memoria/proiezione` (dati e codice
 incorporati: si apre offline).
 

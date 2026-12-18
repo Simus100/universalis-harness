@@ -210,6 +210,38 @@ misurato). Deterministico: stessi vettori → stessa nuvola.
 Limite dichiarato: una proiezione 2D/3D distorce. Misurato sui 6.000 frammenti: ~3 dei 10 vicini in
 proiezione sono anche i 10 più simili per coseno (la PCA 3D ne tiene ~1; il caso è 0,17%).
 
+## Il decoder: la memoria come spazio interno di un LLM
+
+Una proiezione dice quanto due frammenti sono vicini. Il **decoder** (`memoria-decoder.mjs`) fa il
+passo che fa un modello quando genera:
+
+| LLM | qui |
+|---|---|
+| stato interno (hidden state) | l'embedding del frammento (o della domanda) |
+| logits sui token | coseno verso **tutti** i frammenti, × 50 (`SCALA_LOGIT`) |
+| softmax con **temperatura** | idem: bassa = quasi sempre il più simile, alta = anche i lontani |
+| **top-k** e **top-p** (nucleo) | idem: quanti candidati e quanta massa tenere |
+| repetition penalty | i frammenti già scelti tornano possibili ma con il logit diviso per `ripetizione` |
+| flusso residuo / stato che avanza | `deriva`: 0 = stato fermo (elenco di vicini), 1 = lo stato diventa il frammento scelto |
+| campionamento con seme | `seed` (mulberry32): stessi parametri e stesso seme → stessa catena |
+
+Perché la **scala 50**: i coseni di questo corpus stanno in una banda strettissima — misurato, fra il
+1° e l'8° vicino il salto è 0,013–0,041. Senza scalare i logits il softmax è piatto per costruzione
+(p1 ≈ 5% con 8 candidati) e temperatura e top-k non cambierebbero nulla.
+
+Il frammento di **partenza** è escluso dalla scelta (il suo coseno è 1 e schiaccerebbe tutto: misurato,
+sceglieva sé stesso). Il pannello mostra anche le **parole che contano** del frammento: i termini
+pesati con l'idf dell'indice (quanto sono rari nel corpus).
+
+API: `GET /api/memoria/genera?id=<frammento>|q=<domanda>&passi=&topk=&topp=&temp=&rip=&deriva=&seed=`
+e `GET /api/memoria/parole?id=<frammento>&k=`; nel pannello della scheda Memoria ci sono i controlli
+(top-k, top-p, temperatura, passi, seed), la catena con la probabilità di ogni passo e la
+distribuzione del primo passo prima della scelta.
+
+Limite dichiarato: **è un'analogia, non un modello addestrato.** Il decoder conosce la geometria
+degli embedding — non la grammatica, non le relazioni causali, non la verità. Una catena di
+frammenti simili non è una deduzione: va letta e verificata.
+
 ## Privacy (la regola non negoziabile)
 
 Il repository è **pubblico** e ogni pubblicazione è permanente. La memoria **non si pubblica mai**:

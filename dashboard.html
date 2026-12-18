@@ -2186,6 +2186,18 @@ footer {
 .mem-numeri b { color: #fff; font-variant-numeric: tabular-nums; }
 .mem-cieca { color: #fb7185; }
 .mem-cieca.ok { color: #34d399; }
+.mem-dec-controls { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 6px; }
+.mem-dec-controls label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted, #64748b); }
+.mem-dec-controls .select { min-width: 0; padding: 4px 6px; font-size: 12px; }
+.mem-parole { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.mem-parola { padding: 2px 7px; border-radius: 999px; background: rgba(148,163,184,.14); color: #cbd5e1; font-size: 11.5px; border: 1px solid var(--border-soft); }
+.mem-catena { list-style: none; margin: 6px 0 0; padding: 0; counter-reset: passo; }
+.mem-catena li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--border-soft); cursor: pointer; font-size: 12.5px; }
+.mem-catena li:hover b { color: #fff; }
+.mem-catena .prob { color: #34d399; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.mem-catena .prob.bassa { color: #94a3b8; }
+.mem-catena .num { color: var(--muted, #64748b); font-variant-numeric: tabular-nums; min-width: 16px; }
+.mem-catena .fuori { opacity: .82; }
 .mem-dettaglio { font-size: 12.5px; color: var(--text); line-height: 1.5; }
 .mem-dettaglio .titolo { font-weight: 600; margin-bottom: 2px; }
 .mem-dettaglio .dove { color: var(--muted, #64748b); font-size: 11.5px; margin-bottom: 8px; }
@@ -2716,6 +2728,18 @@ footer {
       <div id="memProAmbiti"></div>
       <h3>Frammento selezionato</h3>
       <div class="mem-dettaglio" id="memProDettaglio"><span class="mem-vuoto">Ogni punto è un frammento della memoria; la distanza è la somiglianza di significato. Clicca un punto per leggere il contenuto e i suoi vicini per significato. Trascina per spostarti, rotella o pizzico per lo zoom.</span></div>
+      <h3>Decoder · il prossimo ricordo</h3>
+      <div class="mem-decoder">
+        <div class="mem-dec-controls">
+          <label>top-k<select class="select" id="memDecTopK"><option>4</option><option selected>8</option><option>12</option><option>20</option></select></label>
+          <label>top-p<select class="select" id="memDecTopP"><option>0.7</option><option selected>0.9</option><option>0.95</option><option>1</option></select></label>
+          <label>temp<select class="select" id="memDecT"><option>0.2</option><option>0.5</option><option selected>0.7</option><option>1</option><option>1.5</option></select></label>
+          <label>passi<select class="select" id="memDecPassi"><option>3</option><option selected>6</option><option>12</option></select></label>
+          <label>seed<input class="select" id="memDecSeed" type="number" min="0" max="999999999" value="7" style="width:74px;min-width:0" /></label>
+        </div>
+        <button class="ghost" id="memDecGenera" type="button" style="margin:2px 0 8px">▶ genera dalla memoria</button>
+        <div class="mem-dettaglio" id="memDecEsito"><span class="mem-vuoto">Scegli un frammento, poi premi «genera»: il decoder distribuisce i prossimi ricordi sugli embedding e ne campiona una catena — come un LLM con temperatura, top-k e top-p, ma i «token» sono frammenti della memoria.</span></div>
+      </div>
     </aside>
   </div>
 </main>
@@ -8834,9 +8858,14 @@ function showTab(name) {
     // Il disegno è deterministico: ricaricare non fa «saltare» il grafo sotto gli occhi.
     memoriaLoaded = true;
     caricaMemoria();
-    // Se si era scelto la proiezione, il canvas nascosto nel frattempo ha perso la sua misura:
-    // lo si ridisegna (o lo si crea se non c'è ancora).
-    if (memoriaProModo === "proiezione") {
+    // La PROIEZIONE è la lettura predefinita della memoria (la somiglianza si vede a colpo
+    // d'occhio); il grafo delle relazioni resta a un clic. La prima volta si imposta il
+    // layout giusto, poi basta ridisegnare: il canvas nascosto nel frattempo ha perso la
+    // sua misura.
+    if (!memoriaProInizializzata) {
+      memoriaProInizializzata = true;
+      impostaVistaMemoria(memoriaProModo);
+    } else if (memoriaProModo === "proiezione") {
       if (!memoriaProVista) avviaProiezione();
       else window.requestAnimationFrame(() => memoriaProVista?.render());
     }
@@ -9297,7 +9326,9 @@ $("memoriaRic").onclick = async () => {
 let memoriaProVista = null;
 let memoriaProModulo = null;
 let memoriaProDati = null;
-let memoriaProModo = "grafo"; // "grafo" | "proiezione"
+let memoriaProModo = "proiezione"; // "proiezione" (predefinita) | "grafo"
+let memoriaProInizializzata = false;
+let memoriaProSel = null;
 
 function bottoneVistaPro(testo) {
   const b = $("memoriaVistaPro");
@@ -9399,22 +9430,33 @@ function aggiornaControlliPro() {
 
 async function selezionaFrammentoPro(p) {
   const d = $("memProDettaglio");
+  memoriaProSel = p;
   const et = memoriaProModulo?.ETICHETTE_AMBITO[p.ambito] || p.ambito;
   d.innerHTML =
     '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
     '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
-    '<div class="mem-vuoto">carico i vicini…</div>';
+    '<div class="mem-vuoto">carico parole e vicini…</div>';
   try {
-    const r = await fetch("/api/memoria/simili?id=" + encodeURIComponent(p.id) + "&k=12");
-    const simili = r.ok ? await r.json() : [];
+    // Le PAROLE chi sono: i termini del frammento pesati con l'idf dell'indice (quanto sono
+    // rari nel corpus). È l'anteprima che mancava: si vede di cosa parla senza aprirlo.
+    const [rSim, rPar] = await Promise.all([
+      fetch("/api/memoria/simili?id=" + encodeURIComponent(p.id) + "&k=12"),
+      fetch("/api/memoria/parole?id=" + encodeURIComponent(p.id) + "&k=12"),
+    ]);
+    const simili = rSim.ok ? await rSim.json() : [];
+    const parole = rPar.ok ? (await rPar.json()).parole || [] : [];
     const indici = simili.map((s) => memoriaProVista.punti.findIndex((x) => x.id === s.id)).filter((i) => i >= 0);
     memoriaProVista.evidenziaVicini(indici);
     d.innerHTML =
       '<div class="titolo">' + escHtml(p.titolo || p.file) + "</div>" +
       '<div class="dove">' + escHtml(et) + " · " + escHtml(p.file) + "</div>" +
+      (parole.length
+        ? '<div class="dove" style="margin-bottom:2px">parole che contano (idf):</div><div class="mem-parole">' +
+          parole.map((x) => '<span class="mem-parola" title="peso ' + escHtml(x.peso) + '">' + escHtml(x.t) + "</span>").join("") + "</div>"
+        : "") +
       (simili.length
         ? "<div class='dove'>vicini per significato (coseno):</div><ul>" + simili.slice(0, 8).map((s, i) =>
-            '<li data-i="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + escHtml(s.titolo) + '</b><span class="dove">' + Math.round(s.similarita * 100) + '%</span></div><div class="dove">' + escHtml(s.file) + "</div></li>"
+            '<li data-i="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + escHtml(s.titolo || s.file) + '</b><span class="dove">' + Math.round(s.similarita * 100) + '%</span></div><div class="dove">' + escHtml(s.file) + "</div></li>"
           ).join("") + "</ul>"
         : '<div class="mem-vuoto">nessun vicino trovato.</div>');
     d.querySelectorAll("li[data-i]").forEach((li) => {
@@ -9429,6 +9471,68 @@ async function selezionaFrammentoPro(p) {
     d.innerHTML = '<div class="titolo">' + escHtml(p.titolo || p.file) + '</div><div class="mem-vuoto">vicini non caricabili.</div>';
   }
 }
+
+/**
+ * IL DECODER — la parte che rende la memoria simile allo spazio interno di un LLM.
+ * Dato il frammento scelto, chiede all'API la distribuzione sul «prossimo ricordo» (top-k,
+ * top-p, temperatura, seed) e la catena campionata; la disegna e accende i punti sul canvas.
+ */
+async function generaDallaMemoria() {
+  const esito = $("memDecEsito");
+  if (!memoriaProSel) {
+    esito.innerHTML = '<span class="mem-vuoto">Scegli prima un frammento sulla nuvola: il decoder parte da lì.</span>';
+    return;
+  }
+  const qs = new URLSearchParams({
+    id: String(memoriaProSel.id),
+    passi: $("memDecPassi").value,
+    topk: $("memDecTopK").value,
+    topp: $("memDecTopP").value,
+    temp: $("memDecT").value,
+    seed: String($("memDecSeed").value ?? "7"),
+  });
+  esito.innerHTML = '<span class="mem-vuoto">genero…</span>';
+  try {
+    const r = await fetch("/api/memoria/genera?" + qs.toString());
+    const d = await r.json();
+    if (!d.ok) {
+      esito.innerHTML = '<span class="mem-cieca">' + escHtml(d.motivo || "generazione non riuscita") + "</span>";
+      return;
+    }
+    const punti = memoriaProVista?.punti || [];
+    const indici = d.sequenza.map((s) => punti.findIndex((x) => x.id === s.id)).filter((i) => i >= 0);
+    memoriaProVista?.evidenziaVicini(indici);
+    const pr = d.parametri || {};
+    const chip = (n, v) => '<span class="mem-parola">' + n + " " + escHtml(String(v)) + "</span>";
+    esito.innerHTML =
+      '<div class="mem-parole">' + chip("top-k", pr.topK) + chip("top-p", pr.topP) + chip("temp", pr.temperatura) + chip("passi", pr.passi) + chip("seed", pr.seed) + "</div>" +
+      (d.sequenza.length
+        ? '<div class="dove">catena campionata:</div><ol class="mem-catena">' +
+          d.sequenza.map((s, i) =>
+            '<li data-id="' + escHtml(s.id) + '">' +
+            '<span class="num">' + (i + 1) + '</span>' +
+            '<span class="prob' + (s.prob < 0.15 ? " bassa" : "") + '">' + Math.round(s.prob * 100) + '%</span>' +
+            '<span style="flex:1"><b>' + escHtml(s.titolo || s.file) + '</b><span class="dove"> · ' + escHtml(s.file) + '</span></span>' +
+            "</li>"
+          ).join("") + "</ol>"
+        : '<div class="mem-vuoto">nessun passo: prova un top-k più alto o una temperatura maggiore.</div>') +
+      (d.coda?.length
+        ? '<details style="margin-top:8px"><summary class="dove">la distribuzione del primo passo (prima della scelta)</summary><ul>' +
+          d.coda.slice(0, 8).map((c) =>
+            '<li><b>' + escHtml(c.titolo || c.file) + '</b> <span class="dove">' + Math.round(c.prob * 100) + "% · cos " + escHtml(c.cos.toFixed(3)) + (c.tenuto ? "" : " · fuori nucleo") + "</span></li>"
+          ).join("") + "</ul></details>"
+        : "");
+    esito.querySelectorAll("li[data-id]").forEach((li) => {
+      li.onclick = () => {
+        const trovato = memoriaProVista?.selezionaPerId(Number(li.dataset.id));
+        if (trovato) selezionaFrammentoPro(trovato);
+      };
+    });
+  } catch (e) {
+    esito.innerHTML = '<span class="mem-cieca">decoder non raggiungibile: ' + escHtml(String(e.message || e)) + "</span>";
+  }
+}
+$("memDecGenera").onclick = () => generaDallaMemoria();
 
 $("memoriaVistaPro").onclick = () => impostaVistaMemoria(memoriaProModo === "proiezione" ? "grafo" : "proiezione");
 $("memProModo").onclick = () => { memoriaProVista?.toggleModo(); aggiornaControlliPro(); };

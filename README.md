@@ -264,8 +264,23 @@ la sola repulsione sparsa i vicini preservati erano l'11%, con Barnes-Hut il 91%
 **deterministico** (stessi vettori → stessa nuvola) e resta **derivato**: si salva in
 `proiezione.json` (~1 MB, escluso da git) e si ricalcola in ~1 minuto dal pulsante o con
 `node media/memoria/memoria-proiezione-cli.mjs`. La somiglianza è esposta anche come API
-(`/api/memoria/simili?id=…` e `?q=…`) e la proiezione come pagina autonoma offline
-(`/memoria/proiezione`).
+(codice `/api/memoria/simili?id=…` e `?q=…`) e la proiezione come pagina autonoma offline
+(`/memoria/proiezione`). È la **vista predefinita** della scheda Memoria (il grafo resta a un clic).
+
+**Il decoder — la memoria come spazio interno di un LLM.** Un modello, quando genera, dal suo stato
+produce una *distribuzione* sul prossimo token e poi sceglie con temperatura, top-k, top-p e
+penalità di ripetizione. Qui la stessa cosa, ma i «token» sono i frammenti: lo stato è l'embedding
+del frammento scelto, i logits sono i coseni verso **tutti** i 6.000 frammenti (scalati ×50: misurato
+che fra il 1° e l'8° vicino il salto di coseno è solo 0,013–0,041, e senza scala il softmax è piatto
+per costruzione), poi softmax con temperatura → top-k → top-p (nucleo) → estrazione con seed
+riproducibile. Lo stato avanza mescolandosi col frammento scelto (`deriva`: 0 = elenco di vicini,
+1 = catena pura). Nel pannello si sceglie un punto, si vedono le **parole che contano** (termini del
+frammento pesati con l'idf dell'indice) e i vicini, e premendo «genera» si legge la **catena
+campionata** con la probabilità di ogni passo e, in un tendina, la distribuzione del primo passo
+prima della scelta. Stessi parametri e stesso seed → stessa catena. API:
+`/api/memoria/genera?id=…|q=…&topk=&topp=&temp=&passi=&seed=` e `/api/memoria/parole?id=&k=`.
+È un'analogia dichiarata, non un modello addestrato: non conosce grammatica né verità, conosce la
+geometria degli embedding.
 
 ### Servizi locali, accesi a richiesta
 
@@ -510,6 +525,7 @@ La suite principale attraversa i blocchi elencati sotto; ogni blocco è un file 
 | funzioni | goal, pianificazioni, skill, browser, contesto |
 | memoria | proiezione: PCA, t-SNE sparso deterministico (vicini preservati), kNN, similarità per coseno, input ostili (NaN, k>n, n=0) e verifica che sola lettura e similarità non scrivano sui file |
 | memoria (avversario) | `test-memoria-audit.mjs`: indice troncato, JSON corrotti, vettori con NaN, id che non esistono o che sembrano percorsi, limiti assurdi (0, -5, NaN, 1e9), 24 scritture concorrenti — in una **sandbox** (`<tmp>/media/memoria/`), con l'impronta dei file veri verificata prima e dopo |
+| memoria (decoder) | `test-memoria-decoder.mjs`: softmax e temperatura, top-k, top-p (nucleo minimale), campionamento, penalità di ripetizione, deriva, determinismo del seed, input ostili (n=0, NaN, T=0, passi 9999), parole chiave, catena sugli embedding veri e divieto di scrivere |
 | browser vero | viste che si aprono e tornano, card dei tool, anteprima dei disegni, palette dei comandi, lettore PDF |
 | sicurezza | sanitizzatore SVG, gate dei segreti, hardening degli header |
 
