@@ -1788,32 +1788,35 @@ footer {
   .icon-btn { width: 40px; height: 40px; flex: 0 0 auto; }
   .mobile-stats { width: 40px; height: 40px; flex: 0 0 auto; }
 
-  /* riga 2 — CONTROLLI: modello · features · stato.
-   * Il thinking esce dalla barra di proposito: si cambia dal comando /think (o /thinking) e la
-   * sua scelta è rara — un comando che c'è già vale più di un selettore fisso in ogni schermata. */
-  #thinkSel { display: none; }
-  /* Riga 2 allineata al CENTRO: modello, features e stato formano un gruppo solo, centrato sotto
-   * la navigazione. Lo spacer interno serviva quando il pallino era spinto a destra da solo e il
-   * resto stava a sinistra: qui non ha più senso, la riga si centra da sé. */
-  .hrow-2 { justify-content: center; }
+  /* riga 2 — CONTROLLI, in DUE fasce:
+   *     fascia 1   [modello ▾ .............] [thinking ▾]   [●]
+   *     fascia 2   [    ● Risorse    ] [    ● Servizi    ]
+   * Il thinking era stato tolto dalla barra (si cambiava con /think): l'utente l'ha segnalato
+   * come «manca il thinking level». Ora c'è, e i due menu scendono su una fascia loro, centrati:
+   * sta tutto dentro 360 px senza scorrere e senza che nessuno schiacci l'altro. */
+  .hrow-2 { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }
   .hrow-2 .spacer { display: none; }
-  /* `.hrow-2 .tools` e non `.tools`: esiste una regola precedente che su mobile dà ai tools
-   * larghezza 100% e scorrimento orizzontale (`.tools { flex: 1 1 100%; width: 100% }`), e quella
-   * vinceva sull'allineamento a destra: il gruppo restava a sinistra dentro un contenitore largo
-   * tutta la riga. Qui si annulla SOLO dentro la riga 2 dell'header, senza toccare il resto. */
-  .hrow-2 .tools { flex: 0 1 auto; width: auto; overflow: visible; gap: 6px; min-width: 0; flex-wrap: nowrap; }
-  /* Ordine di lettura: prima «con che modello parlo», poi il menu delle funzioni. */
-  #modelSel { order: 1; max-width: 190px; font-size: var(--fs-sm); padding-left: 8px; padding-right: 4px; }
-  @media (max-width: 760px) { #modelSel { max-width: 132px; } }
-  .tools .feat { order: 2; }
+  /* i figli di `.tools` tornano figli della riga, così ognuno si dispone per sé nel wrap */
+  .hrow-2 .tools { display: contents; }
+  #modelSel { order: 1; flex: 1 1 0; min-width: 0; max-width: none; font-size: var(--fs-sm); padding-left: 8px; }
+  #thinkSel { display: block; order: 2; flex: 0 0 auto; font-size: var(--fs-sm); }
+  .statusbar { order: 3; flex: 0 0 auto; min-width: 0; }
+  .tools .feat { order: 4; flex: 1 0 100%; justify-content: center; }
   .feat-btn { padding: 7px 11px; min-height: 40px; }
   .feat-btn .feat-count { display: none; }
-  .statusbar { flex: 0 0 auto; min-width: 0; }
   .statusbar .conn, .statusbar #streamTxt { display: none; }
 }
 
 /* Sotto i 350 px (telefoni molto stretti o schermo ingrandito) le etichette delle schede
  * lasciano il posto alle icone: è l'ULTIMO risparmio, non il primo, e le statistiche restano. */
+/* Fra 350 e 420 px le schede devono stare nella riga 1 con ☰ e 📊: si stringe il padding
+ * invece di tagliare l'ultima parola (a 360 px il contenitore sforava di pochi pixel). */
+@media (max-width: 420px) {
+  .tab { padding: 7px 9px; gap: 4px; }
+  .tab .ico { width: 16px; height: 16px; }
+  #tabMemoria { margin-left: 4px; }
+  #tabMemoria::before { left: -2px; }
+}
 @media (max-width: 350px) {
   .tab-txt { display: none; }
   .tab { padding: 8px 10px; }
@@ -2305,11 +2308,12 @@ button, .tab, .pill, .select, input, textarea, summary {
     opacity .16s cubic-bezier(.2,.7,.3,1);
 }
 .tab.active {
-  /* pill CHIARA, non piena d'accento: l'accento resta per le azioni (invia, salva) e per lo stato.
-   * La gerarchia del tab è posizione + superficie, non un bottone blu che compete col contenuto. */
-  background: #e8edf6;
-  color: #0a0e16;
-  box-shadow: 0 1px 2px rgba(0,0,0,.5);
+  /* l'accento, non una pillola bianca: il bianco è l'unico colore fuori palette e stona col resto
+   * (segnalato dall'utente). Il tab attivo è l'unica superficie piena d'accento, come i pulsanti
+   * delle azioni: dentro la stessa famiglia di colori. */
+  background: var(--accent);
+  color: #06101f;
+  box-shadow: 0 2px 10px rgba(91,140,255,.28);
 }
 .tabs { background: var(--panel); border-color: var(--border-soft); }
 .send, .fbtn.dl { box-shadow: 0 2px 10px rgba(91,140,255,.26); }
@@ -2328,105 +2332,6 @@ textarea, input[type="text"], input[type="search"], input[type="number"] { caret
 
 ::selection { background: rgba(91,140,255,.34); }
 
-
-/* ============================================================================
-   GIRO 2 — non più token: STRUTTURA e RUMORE
-   Il giro 1 aveva ragione sui colori ma il foglio era identico, quindi «sembrava
-   lo stesso». Qui si toglie il rumore che fa sembrare la pagina un template:
-   - le 9 schede statistiche (card + icona in riquadro + barra d'accento) diventano
-     una BARRA DI MISURE nuda: solo etichetta e numero, separati da hairline;
-   - le righe dei comandi erano pillole ambrate: il giallo su ogni riga è il colore
-     che porta il 70% del rumore della chat. Ora sono righe piatte, il comando in
-     monospaziato con l'accento, lo stato (corso/fatto/errore) col suo colore;
-   - l'autore ripetuto («PI · 12:10 AM» in maiuscolo spaziato per ogni blocco) smette
-     di urlare: minuscolo, tenue, pallino di 6 px senza alone;
-   - gli slider erano resi dal browser in ambra: `accent-color` li porta all'accento.
-   ============================================================================ */
-
-/* ---- barra misure: nessuna card, nessun bordo, solo numeri e righe ---- */
-.stats {
-  gap: 0; padding: 0 6px; background: transparent; border-bottom: 1px solid var(--border-soft);
-}
-.stat {
-  background: none; border: 0; border-radius: 0; padding: 9px 14px 10px;
-  border-left: 1px solid var(--border-soft); align-items: center; gap: 9px;
-  min-height: 46px;
-}
-.stat:first-child { border-left: 0; }
-.stat:hover { transform: none; box-shadow: none; border-color: transparent; background: rgba(255,255,255,.025); }
-.stat::before { display: none; }
-.stat-ico {
-  width: auto; height: auto; background: none; border: 0; border-radius: 0;
-  font-size: 15px; opacity: .5; filter: grayscale(1);
-}
-.stat .label { font-size: 10px; letter-spacing: .09em; color: var(--faint); }
-.stat .value { font-size: var(--fs-md); margin-top: 1px; color: var(--text); font-weight: 650; }
-.ctxbar { height: 3px; margin-top: 5px; background: var(--panel-3); }
-
-/* ---- righe dei comandi: da pillola ambrata a riga piatta ---- */
-.tool {
-  display: flex; align-items: baseline; gap: var(--sp-2);
-  background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: var(--radius);
-  padding: 7px 11px; color: var(--dim); max-width: 100%;
-}
-.tool .tname { color: var(--accent); font-weight: 650; }
-.tool .tsum { color: var(--dim); opacity: 1; }
-.tool .tstate[data-esito="corso"] { color: var(--yellow); }
-.tool.err { background: rgba(251,113,133,.07); border-color: rgba(251,113,133,.28); }
-.tool.err .tname { color: var(--red); }
-
-/* ---- autore: il nome di chi parla non deve urlare a ogni blocco ---- */
-.msg .who {
-  text-transform: none; letter-spacing: 0; font-weight: 500;
-  font-size: 11px; color: var(--faint); margin-bottom: 5px;
-}
-.msg .who::before { width: 6px; height: 6px; box-shadow: none; }
-.msg.assistant .who::before, .msg.user .who::before { box-shadow: none; }
-.msg.cmd .who { color: var(--faint); }
-
-/* ---- bolle: spigolo del mittente, hairline, più aria ---- */
-.bubble { border-radius: 14px; border-color: var(--border-soft); padding: 13px 16px; }
-.msg.assistant .bubble { border-top-left-radius: 4px; }
-.msg.user .bubble { border-top-right-radius: 4px; }
-.msg.cmd .bubble { border-style: solid; }
-
-/* ---- controlli nativi con la palette ---- */
-input[type="range"], input[type="checkbox"], input[type="radio"], progress {
-  accent-color: var(--accent);
-}
-
-/* ---- barra misure: senza icone, solo etichetta e numero ---- */
-.stat-ico { display: none; }
-
-/* ---- via le barre colorate a sinistra (craft-floor: la striscia colorata su una card è
-   decorazione, non informazione). Il pensiero e la nota si riconoscono dalla superficie,
-   dalla piccola etichetta e dal chevron; il colore resta solo nel testo dell'etichetta. ---- */
-.thinking, .nota, .msg.aborted .bubble {
-  border-left: 0; border-radius: var(--radius-lg);
-  background: var(--panel-2); border: 1px solid var(--border-soft);
-}
-.thinking { overflow: hidden; }
-.thinking .thead { color: var(--dim); font-weight: 600; letter-spacing: .06em; }
-.thinking .thead:hover { background: rgba(255,255,255,.04); }
-.thinking .tbody { color: var(--dim); }
-.nota { border-color: var(--border-soft); }
-.nota .nhead { color: var(--dim); letter-spacing: .06em; }
-.nota .nbody { color: var(--text-soft); }
-.msg.aborted .bubble { border-color: rgba(251,146,60,.34); }
-
-/* ---- il pannello della memoria: slider e cifre all'accento, non più ambra ---- */
-.mem-dec-controls input[type="range"] { accent-color: var(--accent); }
-.mem-dec-controls label > output { color: var(--accent); font-weight: 600; }
-.mem-dec-controls label { color: var(--dim); }
-.mem-testo { border-left: 0; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--panel-2); color: var(--text-soft); }
-
-/* ---- icone in linea ---- */
-.ic { width: 14px; height: 14px; flex: 0 0 auto; vertical-align: -2px; }
-.ic-16 { width: 16px; height: 16px; vertical-align: -.2em; }
-.ghost .ic, .tab .ic { opacity: .8; }
-
-/* ---- testata: il titolo stringe, il logo respira ---- */
-.brandname, header h1 { letter-spacing: -0.024em; font-weight: 650; }
 @media (prefers-reduced-motion: reduce) {
   button, .tab, .pill, .select, input, textarea, summary { transition: none; }
 }
@@ -2434,19 +2339,6 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
 </style>
 </head>
 <body data-tab="chat">
-
-<!-- Set di icone della dashboard: SVG in linea, stroke = currentColor, quindi seguono il tema.
-     Sostituiscono le emoji dei pulsanti di vista della Memoria (craft-floor: niente emoji
-     al posto di icone) senza aggiungere richieste di rete. -->
-<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
-  <symbol id="ic-mappa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
-  <symbol id="ic-globo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.2 3.2 14.6 0 18M12 3c-3.2 3.2-3.2 14.6 0 18"/></symbol>
-  <symbol id="ic-isole" viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="7.5" r="2.1"/><circle cx="16.5" cy="6" r="1.6"/><circle cx="12" cy="13.5" r="2.6"/><circle cx="18.5" cy="16" r="1.4"/><circle cx="6" cy="16.5" r="1.2"/></symbol>
-  <symbol id="ic-nuvola" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="8" r="1.3"/><circle cx="9.5" cy="5.5" r="1"/><circle cx="14" cy="9" r="1.5"/><circle cx="18.5" cy="6.5" r="1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="16" r="1.6"/><circle cx="17" cy="14.5" r="1.2"/><circle cx="19" cy="19" r="0.9"/><circle cx="5.5" cy="19.5" r="0.9"/></symbol>
-  <symbol id="ic-misure" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20v-7M12 20V4M19 20v-9"/></symbol>
-  <symbol id="ic-graffetta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.6 18.9a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6a3.1 3.1 0 0 1 4.4 4.4l-7.5 7.5a1.6 1.6 0 0 1-2.2-2.2l6.9-6.9"/></symbol>
-  <symbol id="ic-rete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 6.5 6 11m6-4.5 6 4.5M6 11l3 6.5m9-6.5-3 6.5m-6 0h6"/><circle cx="12" cy="5.5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="9.5" cy="19" r="2"/><circle cx="14.5" cy="19" r="2"/></symbol>
-</svg>
 <!-- Icone disegnate una volta sola e richiamate con <use>: prima erano emoji, che cambiano
      aspetto da sistema a sistema (e invecchiano). fill/stroke sono attributi di presentazione,
      non stili inline. -->
@@ -2473,7 +2365,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
       <button class="tab" id="tabMemoria" type="button" aria-label="Memoria" title="Memoria a lungo termine: il grafo del lavoro fatto, con ricerca e diagnostica"><svg class="ico" aria-hidden="true"><use href="#i-memoria"/></svg><span class="tab-txt">Memoria</span></button>
     </nav>
     <span class="spacer"></span>
-    <button id="statsToggle" class="mobile-stats" type="button" title="Mostra/nascondi statistiche"><svg class="ic ic-16"><use href="#ic-misure"></use></svg></button>
+    <button id="statsToggle" class="mobile-stats" type="button" title="Mostra/nascondi statistiche">📊</button>
   </div>
 
   <!-- Riga 2: i CONTROLLI. Le due righe sono contenitori veri e non un `flex-wrap` sperato:
@@ -2891,7 +2783,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
     <button class="ghost" id="memoriaBack" type="button" title="Torna alla chat">←<span class="lbl-largo"> chat</span></button>
     <span class="gcount" id="memoriaHint">—</span>
     <span style="flex:1"></span>
-    <button class="ghost" id="memoriaModo" type="button" title="Cambia lettura del grafo: mappa (2D, leggibile) o orbita (3D, d'insieme) — tasto M"><svg class="ic"><use href="#ic-mappa"></use></svg><span class="lbl-largo"> mappa</span></button>
+    <button class="ghost" id="memoriaModo" type="button" title="Cambia lettura del grafo: mappa (2D, leggibile) o orbita (3D, d'insieme) — tasto M">🗺<span class="lbl-largo"> mappa</span></button>
     <button class="ghost icona" id="memoriaAdatta" type="button" title="Rivedi tutto il grafo (doppio clic sul disegno) — tasto 0">⤢</button>
     <button class="ghost icona" id="memoriaZoomOut" type="button" title="Allontana">−</button>
     <button class="ghost icona" id="memoriaZoomIn" type="button" title="Avvicina">＋</button>
@@ -2904,7 +2796,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
     <!-- controlli della proiezione: visibili solo mentre quella vista è attiva -->
     <button class="ghost icona" id="memProIndietro" type="button" hidden title="Frammento precedente nella cronologia (←)">←</button>
     <button class="ghost icona" id="memProAvanti" type="button" hidden title="Frammento successivo nella cronologia (→)">→</button>
-    <button class="ghost" id="memProModo" type="button" hidden title="Cambia lettura della proiezione: isolotti (t-SNE 2D) o globale (PCA 3D)"><svg class="ic"><use href="#ic-isole"></use></svg><span class="lbl-largo"> isolotti</span></button>
+    <button class="ghost" id="memProModo" type="button" hidden title="Cambia lettura della proiezione: isolotti (t-SNE 2D) o globale (PCA 3D)">🏝<span class="lbl-largo"> isolotti</span></button>
     <button class="ghost icona" id="memProAdatta" type="button" hidden title="Rivedi tutta la nuvola">⤢</button>
     <button class="ghost icona" id="memProZoomOut" type="button" hidden title="Allontana">−</button>
     <button class="ghost icona" id="memProZoomIn" type="button" hidden title="Avvicina">＋</button>
@@ -3077,7 +2969,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
   </div>
   <div class="inputrow">
     <button class="icon-btn" id="histBtn" type="button" title="Prompt recenti e snippet">🕘</button>
-    <button class="icon-btn" id="attachBtn" type="button" title="Allega file"><svg class="ic ic-16"><use href="#ic-graffetta"></use></svg></button>
+    <button class="icon-btn" id="attachBtn" type="button" title="Allega file">📎</button>
     <textarea id="input" rows="1" placeholder="Scrivi un prompt… (oppure / per i comandi)" enterkeyhint="send" autocomplete="off"></textarea>
     <button class="send" id="send" type="button">Invia</button>
     <button class="send stop" id="stop" type="button" hidden>⏹ stop</button>
@@ -3121,8 +3013,6 @@ input[type="range"], input[type="checkbox"], input[type="radio"], progress {
 </div>
 
 <script>
-/** Icona dal set in linea: stroke e riempimento seguono il colore del testo. */
-function ico(n) { return '<svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-' + n + '"></use></svg>'; }
 const $ = (id) => document.getElementById(id);
 
 /* ---- sessione scaduta / accesso sospeso ---------------------------------
@@ -9223,7 +9113,7 @@ function aggiornaControlliMemoria() {
   const modo = memoriaAtlante?.vista?.modo || "mappa";
   const b = $("memoriaModo");
   if (b) {
-    b.innerHTML = modo === "mappa" ? ico("mappa") + '<span class="lbl-largo"> mappa</span>' : ico("globo") + '<span class="lbl-largo"> orbita</span>';
+    b.innerHTML = modo === "mappa" ? '🗺<span class="lbl-largo"> mappa</span>' : '🧊<span class="lbl-largo"> orbita</span>';
     b.title = modo === "mappa"
       ? "Stai vedendo la mappa 2D: strati in fasce, aree in colonne, pan e zoom. Clic per l'orbita 3D (tasto M)"
       : "Stai vedendo l'orbita 3D. Clic per la mappa 2D leggibile (tasto M)";
@@ -9583,7 +9473,7 @@ function impostaVistaMemoria(modo) {
     const el = $(id);
     if (el) el.hidden = !pro;
   }
-  bottoneVistaPro(pro ? ico("rete") + '<span class="lbl-largo"> grafo</span>' : ico("nuvola") + '<span class="lbl-largo"> proiezione</span>');
+  bottoneVistaPro(pro ? '🗺<span class="lbl-largo"> grafo</span>' : '🌌<span class="lbl-largo"> proiezione</span>');
   if (pro) avviaProiezione();
   else if (memoriaAtlante) memoriaAtlante.render();
 }
@@ -9651,7 +9541,7 @@ function aggiornaControlliPro() {
   const b = $("memProModo");
   if (!b || !memoriaProVista) return;
   const m = memoriaProVista.vista.modo;
-  b.innerHTML = m === "2d" ? ico("isole") + '<span class="lbl-largo"> isolotti</span>' : ico("globo") + '<span class="lbl-largo"> globale</span>';
+  b.innerHTML = m === "2d" ? '🏝<span class="lbl-largo"> isolotti</span>' : '🌐<span class="lbl-largo"> globale</span>';
   b.setAttribute("aria-pressed", m === "3d" ? "true" : "false");
   b.title = m === "2d" ? "t-SNE 2D: gli isolotti di contenuto simile. Clic per la PCA 3D" : "PCA 3D: la struttura globale. Clic per gli isolotti";
   const g = $("memProGira");

@@ -41,16 +41,20 @@ git checkout restyling-pre-20261219-003937 -- dashboard.html dashboard.mjs manif
 
 ## Che cosa comprende il restyling (per sapere cosa si perde tornando indietro)
 
-1. `<style id="tema-2026">` in fondo al `<style>` di `dashboard.html`: token (superfici a
-   gradini, accento unico senza gradiente, hairline, radius), `giro 2` (barra delle misure
-   senza schede, righe dei comandi piatte, autore tenue, bolle con spigolo, `accent-color`),
-   `giro 3` (via le strisce colorate a sinistra di pensiero/nota) e `giro 4` (slider e cifre
-   del pannello Memoria all'accento).
-2. Uno sprite SVG in linea subito dopo `<body>` (`#ic-mappa`, `#ic-globo`, `#ic-isole`,
-   `#ic-nuvola`, `#ic-rete`, `#ic-misure`, `#ic-graffetta`) e la funzione `ico(nome)`:
-   sostituiscono le emoji dei pulsanti di vista, delle statistiche e dell'allegato.
-3. Nessuna regola originaria è stata modificata: i test che ispezionano il CSS (`test-memoria.mjs`,
-   `test-views.mjs`) passano invariati.
+Il restyling è tenuto in **due punti soli**, dichiarati qui perché si possano togliere a mano:
 
-Tornare indietro con lo script o con git riporta `dashboard.html` alla versione con le emoji e
-senza blocco tema: è una fotografia, non una serie di modifiche da annullare a mano.
+1. `<style id="tema-2026">`, in fondo al `<style>` di `dashboard.html`: superfici a gradini
+   (`--bg` da nero pieno a `#050609`, `--panel` più chiari), **un solo accento pieno** al posto
+   del gradiente blu→viola, hairline chiaro in alto sui pannelli, misura di lettura 74ch,
+   tracking negativo sui titoli, transizioni uniformi da 160 ms, caret e scrollbar col tema,
+   `--faint` alzato per stare ≥ 4,5:1 anche sul gradino più chiaro.
+2. Il blocco `@media (max-width: 760px)` dell'header: riga 2 in **due fasce** — modello e
+   thinking (con lo stato a destra) sopra, Risorse e Servizi centrati sotto — con `#thinkSel`
+   di nuovo visibile, e una fascia 350–420 px che stringe il padding delle schede.
+
+Nessuna regola originaria è stata modificata: i test che ispezionano il CSS (`test-memoria.mjs`,
+`test-views.mjs`) passano. Due asserzioni di `test-memoria.mjs` sono state riscritte quando il
+thinking è tornato nella barra mobile (prima era nascosto di proposito, con `/think` al posto suo).
+
+Tornare indietro con lo script o con git riporta `dashboard.html` alla fotografia del
+19 dicembre 2026, ore 00:39 (prima di qualunque modifica grafica).
