@@ -1780,6 +1780,11 @@ footer {
 
   /* riga 1 — NAVIGAZIONE: ☰ · schede · 📊. Tre cose, tutte con il loro nome.
    * Il pallino di stato è sceso in riga 2: qui rubava spazio a ciò che si tocca di più. */
+  /* riga 1 CENTRATA: hamburger, schede e icona statistiche formano un gruppo solo, a metà
+   * della barra. Lo spacer che spingeva le schede a sinistra e l'icona all'altro capo si toglie:
+   * con lo spacer i due margini erano 10 e 10 ma il gruppo sembrava appeso a sinistra. */
+  .hrow-1 { justify-content: center; }
+  .hrow-1 .spacer { display: none; }
   .tabs { padding: 2px; gap: 1px; }
   .tab { padding: 7px 11px; min-height: 40px; font-size: var(--fs-md); gap: 5px; }
   .tab .ico { width: 17px; height: 17px; }
