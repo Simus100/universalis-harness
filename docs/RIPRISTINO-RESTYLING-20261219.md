@@ -48,14 +48,17 @@ Il restyling è tenuto in **due punti soli**, dichiarati qui perché si possano 
    del gradiente blu→viola, hairline chiaro in alto sui pannelli, misura di lettura 74ch,
    tracking negativo sui titoli, transizioni uniformi da 160 ms, caret e scrollbar col tema,
    `--faint` alzato per stare ≥ 4,5:1 anche sul gradino più chiaro.
-2. Il blocco `@media (max-width: 760px)` dell'header: **due righe in tutto** (115 px di header
-   misurati a 360/390/480/700, erano 157 con tre fasce):
+2. Il blocco `@media (max-width: 760px)` dell'header: **due righe in tutto** (~115 px di header):
    - riga 1 **centrata**: ☰, schede, icona statistiche (`.hrow-1 { justify-content: center }`,
      `.hrow-1 .spacer { display: none }`);
-   - riga 2 su **una fascia sola**: modello (1fr), thinking, Risorse, Servizi, pallino di stato
-     (`.hrow-2 { display: flex; gap: 4px }` + `display: contents` su `.hrow-2 .tools`, con
-     etichette a 11 px e aree di tocco da 44 px). A 360 px il nome del modello si tronca
-     («DeepSeek V4.1 Fla…»), il `title` lo riporta intero.
+   - riga 2: modello (1fr), thinking, **un solo pulsante «Strumenti»**, pallino di stato.
+     Su schermo piccolo `#featBtn` e `#servBtn` sono nascosti (`display: none`) e `#strumentiBtn`
+     (nascosto su desktop) prende il loro posto: apre `#strumentiPanel`, che contiene le due
+     sezioni — gli stessi `#featPanel` e `#servPanel` spostati lì dentro all'apertura
+     (`strumentiBtn.onclick`), non duplicati; i figli diventano `position: static` e scorrono
+     uno dopo l'altro. `applicaPannello()` li riporta in barra quando si apre da desktop, e
+     `chiudiStrumenti()` chiude il contenitore quando si chiude una delle sezioni o si allarga
+     la finestra.
    Più una fascia 350–420 px che stringe il padding delle schede.
 
 Nessuna regola originaria è stata modificata: i test che ispezionano il CSS (`test-memoria.mjs`,
