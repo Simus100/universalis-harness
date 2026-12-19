@@ -48,11 +48,15 @@ Il restyling è tenuto in **due punti soli**, dichiarati qui perché si possano 
    del gradiente blu→viola, hairline chiaro in alto sui pannelli, misura di lettura 74ch,
    tracking negativo sui titoli, transizioni uniformi da 160 ms, caret e scrollbar col tema,
    `--faint` alzato per stare ≥ 4,5:1 anche sul gradino più chiaro.
-2. Il blocco `@media (max-width: 760px)` dell'header: riga 2 in **griglia 2×2** — modello e
-   thinking larghi metà ciascuno con il pallino di stato in coda, Risorse e Servizi larghi metà
-   ciascuno sotto (`.hrow-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto }`,
-   con `display: contents` su `.hrow-2 .tools` perché i figli prendano la loro cella) — con
-   `#thinkSel` di nuovo visibile, e una fascia 350–420 px che stringe il padding delle schede.
+2. Il blocco `@media (max-width: 760px)` dell'header: **due righe in tutto** (115 px di header
+   misurati a 360/390/480/700, erano 157 con tre fasce):
+   - riga 1 **centrata**: ☰, schede, icona statistiche (`.hrow-1 { justify-content: center }`,
+     `.hrow-1 .spacer { display: none }`);
+   - riga 2 su **una fascia sola**: modello (1fr), thinking, Risorse, Servizi, pallino di stato
+     (`.hrow-2 { display: flex; gap: 4px }` + `display: contents` su `.hrow-2 .tools`, con
+     etichette a 11 px e aree di tocco da 44 px). A 360 px il nome del modello si tronca
+     («DeepSeek V4.1 Fla…»), il `title` lo riporta intero.
+   Più una fascia 350–420 px che stringe il padding delle schede.
 
 Nessuna regola originaria è stata modificata: i test che ispezionano il CSS (`test-memoria.mjs`,
 `test-views.mjs`) passano. Due asserzioni di `test-memoria.mjs` sono state riscritte quando il

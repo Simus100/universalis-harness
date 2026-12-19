@@ -1793,21 +1793,20 @@ footer {
   .icon-btn { width: 40px; height: 40px; flex: 0 0 auto; }
   .mobile-stats { width: 40px; height: 40px; flex: 0 0 auto; }
 
-  /* riga 2 — CONTROLLI, in GRIGLIA 2×2 (scelta dell'utente fra cinque forme):
-   *     riga 2   [ modello ▾          ] [ thinking ▾      ] [●]
-   *     riga 3   [    ● Risorse       ] [    ● Servizi   ]
-   * Modello e thinking hanno la stessa larghezza, Risorse e Servizi pure: blocchi allineati,
-   * niente elementi isolati a centro fascia e nessuno spazio vuoto ai lati.
-   * Il thinking è di nuovo qui (prima era nascosto, si cambiava con /think). */
-  .hrow-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+  /* riga 2 — CONTROLLI su UNA fascia sola: modello · thinking · Risorse · Servizi · stato.
+   * Prima erano due fasce (griglia 2×2): l'header arrivava a 157 px su 844 e l'utente ha
+   * chiesto di tornare a due righe in tutto. Qui stanno tutti e cinque su una riga, con
+   * etichette compatte (11 px) e aree di tocco da 44 px: misurato 340 px di contenuto su 360
+   * di schermo, quindi ci sta anche sul telefono più stretto. */
+  .hrow-2 { display: flex; align-items: center; gap: 4px; }
   .hrow-2 .spacer { display: none; }
-  /* i figli di `.tools` tornano figli della griglia, così ognuno prende la sua cella */
+  /* i figli di `.tools` tornano figli della riga, così ognuno si colloca da sé */
   .hrow-2 .tools { display: contents; }
-  #modelSel { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; max-width: none; font-size: var(--fs-sm); padding-left: 8px; }
-  #thinkSel { display: block; grid-column: 2; grid-row: 1; width: 100%; min-width: 0; font-size: var(--fs-sm); }
-  .statusbar { grid-column: 3; grid-row: 1; justify-self: center; }
-  .tools .feat { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .tools .feat > .pill { width: 100%; justify-content: center; }
+  #modelSel { order: 1; flex: 1 1 0; min-width: 0; width: 0; max-width: none; font-size: 11.5px; padding: 0 4px; }
+  #thinkSel { display: block; order: 2; flex: 0 0 auto; width: auto; font-size: 11.5px; padding: 0 4px; }
+  .tools .feat { order: 3; flex: 0 0 auto; display: flex; gap: 4px; }
+  .tools .feat > .pill { width: auto; padding: 0 7px; font-size: 11px; gap: 4px; min-height: 44px; }
+  .statusbar { order: 4; flex: 0 0 auto; margin-left: auto; }
   .feat-btn { padding: 7px 11px; min-height: 40px; }
   .feat-btn .feat-count { display: none; }
   .statusbar .conn, .statusbar #streamTxt { display: none; }
