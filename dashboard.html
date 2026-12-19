@@ -168,10 +168,13 @@ header::after {
  * desktop: stanno affiancati finché l'header ha spazio (ha `flex-wrap: wrap`) e, quando non
  * ne ha, il secondo va a capo INTERO. Prima erano `display: contents` e i singoli elementi
  * andavano a capo uno per uno: a molte larghezze l'icona statistiche restava sola in fondo
- * alla riga 1, spinta dallo spacer (difetto segnalato dall'utente con uno screenshot). */
+ * alla riga 1, spinta dallo spacer (difetto segnalato dall'utente con uno screenshot).
+ * Riga 1 a sinistra e riga 2 a DESTRA (`margin-left: auto`): due righe riempite da un lato
+ * solo (sinistra/centro) sembravano disallineate in finestra. Su telefono la riga 2 resta
+ * centrata (vedi il blocco @media 760: `margin-left: 0`). */
 .hrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hrow-1 { flex: 1 1 auto; }
-.hrow-2 { flex: 0 1 auto; justify-content: center; }
+.hrow-2 { flex: 0 1 auto; margin-left: auto; }
 .hrow .spacer { display: none; }
 .tab {
   border: none; background: transparent; color: var(--dim); cursor: pointer; font: inherit; font-size: var(--fs-md);
@@ -1811,7 +1814,7 @@ footer {
   /* Riga 2 allineata al CENTRO: modello, features e stato formano un gruppo solo, centrato sotto
    * la navigazione. Lo spacer interno serviva quando il pallino era spinto a destra da solo e il
    * resto stava a sinistra: qui non ha più senso, la riga si centra da sé. */
-  .hrow-2 { justify-content: center; }
+  .hrow-2 { justify-content: center; margin-left: 0; }
   .hrow-2 .spacer { display: none; }
   /* `.hrow-2 .tools` e non `.tools`: esiste una regola precedente che su mobile dà ai tools
    * larghezza 100% e scorrimento orizzontale (`.tools { flex: 1 1 100%; width: 100% }`), e quella

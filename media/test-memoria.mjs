@@ -636,7 +636,8 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   // I due blocchi restano blocchi veri anche su desktop: stanno affiancati finché c'è spazio,
   // poi quello dei controlli va a capo intero (così l'icona statistiche non resta mai sola).
   assert(/\.hrow \{ display: flex; align-items: center; gap: 10px; min-width: 0; \}/.test(html), "i due blocchi dell'header non sono blocchi flex");
-  assert(/\.hrow-2 \{ flex: 0 1 auto; justify-content: center; \}/.test(html), "il blocco dei controlli non va a capo intero, centrato");
+  assert(/\.hrow-2 \{ flex: 0 1 auto; margin-left: auto; \}/.test(html), "in finestra il blocco dei controlli non si allinea a destra quando va a capo");
+  assert(/\.hrow-2 \{ justify-content: center; margin-left: 0; \}/.test(html), "su telefono la riga 2 non torna centrata");
   // Il difetto segnalato: la parola usciva dal rettangolo della pill.
   const tab = html.match(/\.tab \{[\s\S]*?\}/);
   assert(tab && /white-space: nowrap/.test(tab[0]) && /flex: 0 0 auto/.test(tab[0]), "le pill dei tab possono ancora comprimersi e far uscire il testo");
@@ -651,7 +652,8 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   // navigazione (margini 49 px a sinistra e 49 a destra misurati a 390, 0 di scarto fra loro).
   // Serve anche annullare il `.tools { width: 100% }` preesistente, che altrimenti teneva il
   // gruppo incollato a sinistra dentro un contenitore largo tutta la riga.
-  assert(/\.hrow-2 \{ justify-content: center; \}/.test(html), "la riga 2 non è allineata al centro");
+  // il `margin-left: 0` sta nella stessa regola (annulla il `margin-left: auto` di finestra)
+  assert(/\.hrow-2 \{ justify-content: center;[^}]*\}/.test(html), "la riga 2 non è allineata al centro su telefono");
   assert(/\.hrow-2 \.tools \{ flex: 0 1 auto; width: auto/.test(html), "il contenitore dei tools non è stato liberato dalla larghezza 100%");
   return "2 righe · pill integre · statistiche visibili · riga 2 centrata · thinking su /think";
 });
