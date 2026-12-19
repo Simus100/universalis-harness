@@ -141,7 +141,7 @@ input, textarea, select, button { font: inherit; }
 
 /* ---------- header ---------- */
 header {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
   padding: 10px 16px; padding-top: calc(10px + env(safe-area-inset-top));
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
@@ -164,10 +164,15 @@ header::after {
   display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
   padding: 3px; gap: 2px; flex: 0 0 auto;
 }
-/* Due contenitori di riga: su desktop spariscono (`display: contents`) e i loro figli tornano
- * figli diretti dell'header, quindi il layout grande è IDENTICO a prima. Su mobile diventano
- * due righe vere, con un confine deciso da noi invece che dal caso. */
-.hrow { display: contents; }
+/* Due blocchi: navigazione (riga 1) e controlli (riga 2). Restano blocchi VERI anche su
+ * desktop: stanno affiancati finché l'header ha spazio (ha `flex-wrap: wrap`) e, quando non
+ * ne ha, il secondo va a capo INTERO. Prima erano `display: contents` e i singoli elementi
+ * andavano a capo uno per uno: a molte larghezze l'icona statistiche restava sola in fondo
+ * alla riga 1, spinta dallo spacer (difetto segnalato dall'utente con uno screenshot). */
+.hrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hrow-1 { flex: 1 1 auto; }
+.hrow-2 { flex: 0 1 auto; justify-content: center; }
+.hrow .spacer { display: none; }
 .tab {
   border: none; background: transparent; color: var(--dim); cursor: pointer; font: inherit; font-size: var(--fs-md);
   padding: 7px 15px; border-radius: 999px; min-height: 34px; transition: .18s cubic-bezier(.4,0,.2,1);
@@ -1825,17 +1830,37 @@ footer {
 
 /* Sotto i 350 px (telefoni molto stretti o schermo ingrandito) le etichette delle schede
  * lasciano il posto alle icone: è l'ULTIMO risparmio, non il primo, e le statistiche restano. */
-@media (max-width: 350px) {
-  .tab-txt { display: none; }
-  .tab { padding: 8px 10px; }
-}
-
 /* Sotto i 380 px la riga dei controlli (modello + Risorse + Servizi + stato) misura 354 px su
  * 340 disponibili: il documento scorreva di lato di 12 px. Si stringe il selettore del modello
  * (il nome si tronca, il `title` lo dà intero) e il gap del gruppo: la riga torna dentro. */
 @media (max-width: 380px) {
   #modelSel { max-width: 112px; }
   .hrow-2 .tools { gap: 4px; }
+}
+
+@media (max-width: 350px) {
+  .tab-txt { display: none; }
+  .tab { padding: 8px 10px; }
+  /* A 320 px la riga dei controlli sforava di 28 px: si stringono ancora selettore e bottoni. */
+  #modelSel { max-width: 96px; }
+  .hrow-2 .tools { gap: 3px; }
+  .feat-btn, .serv-btn { padding: 6px 8px; }
+}
+
+/* TELEFONO IN ORIZZONTALE (o finestra bassa): qui la risorsa scarsa è l'altezza, non la
+ * larghezza — 110 px di header su 390 di schermo sono il 28%. La barra torna su UNA riga
+ * rinunciando a ciò che a questa larghezza non serve: il logo (il nome è già nascosto sotto i
+ * 1260 px) e il testo dello stato (resta il pallino). L'icona delle statistiche RESTA: a questa
+ * larghezza le statistiche sono visibili sotto la barra e occupano due righe, quindi il modo di
+ * chiuderle deve restare a portata di dito. Misurato: 844x390 → una riga, 67 px. */
+@media (orientation: landscape) and (max-height: 520px) {
+  header { flex-direction: row; gap: 6px; padding: 8px 10px; }
+  .brand { display: none; }
+  .statusbar .conn, .statusbar #streamTxt { display: none; }
+  .hrow { gap: 6px; width: auto; }
+  .tab { padding: 7px 10px; }
+  .feat-btn, .serv-btn { padding: 6px 9px; }
+  #modelSel { max-width: 130px; }
 }
 
 @media (max-width: 760px) {

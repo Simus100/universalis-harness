@@ -304,3 +304,6 @@ media/memoria/embedding-meta.json
 #   node media/memoria/memoria-proiezione-cli.mjs
 media/memoria/proiezione.json
 media/memoria/proiezione.html
+
+# anteprime delle verifiche grafiche: screenshot con la chat della sessione dentro, non vanno in un repo pubblico
+media/anteprime-tema/

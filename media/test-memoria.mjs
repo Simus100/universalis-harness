@@ -633,7 +633,10 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   //   riga 1  ☰ · Chat | File | Memoria · 📊
   //   riga 2  modello · features · pallino di stato
   assert(html.includes('class="hrow hrow-1"') && html.includes('class="hrow hrow-2"'), "l'header non ha le due righe");
-  assert(/\.hrow \{ display: contents; \}/.test(html), "su desktop le due righe non si dissolvono");
+  // I due blocchi restano blocchi veri anche su desktop: stanno affiancati finché c'è spazio,
+  // poi quello dei controlli va a capo intero (così l'icona statistiche non resta mai sola).
+  assert(/\.hrow \{ display: flex; align-items: center; gap: 10px; min-width: 0; \}/.test(html), "i due blocchi dell'header non sono blocchi flex");
+  assert(/\.hrow-2 \{ flex: 0 1 auto; justify-content: center; \}/.test(html), "il blocco dei controlli non va a capo intero, centrato");
   // Il difetto segnalato: la parola usciva dal rettangolo della pill.
   const tab = html.match(/\.tab \{[\s\S]*?\}/);
   assert(tab && /white-space: nowrap/.test(tab[0]) && /flex: 0 0 auto/.test(tab[0]), "le pill dei tab possono ancora comprimersi e far uscire il testo");
