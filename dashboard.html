@@ -1777,6 +1777,11 @@ footer {
   .brandname { display: none; }
   .brand { flex: 0 0 auto; }
   .spacer { flex: 1 1 0; min-width: 0; }
+  /* Riga 1 CENTRATA come la riga 2: hamburger, schede e icona statistiche formano un gruppo
+   * solo a metà barra. Lo spacer che teneva le schede a sinistra e l'icona all'altro capo
+   * non serve più: senza, il gruppo si centra da sé (misurato: centro 195 su 390, cioè 195). */
+  .hrow-1 { justify-content: center; }
+  .hrow-1 .spacer { display: none; }
 
   /* riga 1 — NAVIGAZIONE: ☰ · schede · 📊. Tre cose, tutte con il loro nome.
    * Il pallino di stato è sceso in riga 2: qui rubava spazio a ciò che si tocca di più. */
@@ -1814,6 +1819,20 @@ footer {
 
 /* Sotto i 350 px (telefoni molto stretti o schermo ingrandito) le etichette delle schede
  * lasciano il posto alle icone: è l'ULTIMO risparmio, non il primo, e le statistiche restano. */
+/* Fra 350 e 420 px le schede devono stare nella riga 1 con ☰ e l'icona statistiche senza
+ * sforare (a 360 px il contenuto misurava 372). Si stringe il padding, non si taglia il testo. */
+@media (max-width: 420px) {
+  .tab { padding: 7px 9px; gap: 4px; }
+  .tab .ico { width: 16px; height: 16px; }
+  #tabMemoria { margin-left: 4px; }
+  #tabMemoria::before { left: -2px; }
+}
+/* Sotto i 380 px la riga 2 (modello + Risorse + Servizi + pallino) misurava 354 su 340 di
+ * spazio: si stringe il selettore del modello. Sopra i 380 non serve e il nome resta intero. */
+@media (max-width: 380px) {
+  #modelSel { max-width: 112px; }
+  .hrow-2 .tools { gap: 4px; }
+}
 @media (max-width: 350px) {
   .tab-txt { display: none; }
   .tab { padding: 8px 10px; }

@@ -85,3 +85,29 @@ thinking è tornato nella barra mobile (prima era nascosto di proposito, con `/t
 
 Tornare indietro con lo script o con git riporta `dashboard.html` alla fotografia del
 19 dicembre 2026, ore 00:39 (prima di qualunque modifica grafica).
+
+## Dopo il ripristino: le due righe dell'header centrate su schermo piccolo
+
+Modifica chiesta dall'utente il 19/12/2026, tenuta minima e sopra il CSS originale:
+
+1. `@media (max-width: 760px)`: `.hrow-1 { justify-content: center }` e
+   `.hrow-1 .spacer { display: none }` — la riga con ☰, schede e icona statistiche si centra
+   come già faceva la riga 2 (`.hrow-2 { justify-content: center }`, che c'era).
+2. `@media (max-width: 420px)`: `.tab` con padding 9 px e icona 16 px, perché a 360 px il
+   gruppo delle schede sforava di qualche pixel.
+3. `@media (max-width: 380px)`: `#modelSel { max-width: 112px }` e `.hrow-2 .tools { gap: 4px }`,
+   perché sotto i 380 px la riga 2 misurava 354 px su 340 disponibili (scorrimento orizzontale
+   di 12 px: c'era già prima, misurato con lo spacer in posizione originale).
+
+Misure dopo la modifica (centro del gruppo contro metà schermo, e larghezza del documento):
+
+| Viewport | centro riga 1 | centro riga 2 | metà schermo | scrollWidth |
+|---|---|---|---|---|
+| 360 | 180 | 180 | 180 | 360 |
+| 375 | 187 | 188 | 188 | 375 |
+| 390 | 195 | 195 | 195 | 390 |
+| 420 | 210 | 210 | 210 | 420 |
+| 600 | 300 | 300 | 300 | 600 |
+
+Lo scarto di 1 px a 375 px viene da ☰ (40 px) e dall'icona statistiche (44 px): il gruppo si
+centra, ma il centro del contenuto interno cade un pixel prima.
