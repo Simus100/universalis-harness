@@ -240,7 +240,7 @@ console.log("\n== Adattamento a mobile (viewport 390x844) ==");
     ab(["open", `http://127.0.0.1:${PROXY}/`]);
     await wait(2000);
     const m = evalJs(`(() => {
-      const ids = ["tabChat", "tabFiles", "statsToggle", "strumentiBtn", "send"];
+      const ids = ["tabChat", "tabFiles", "statsToggle", "featBtn", "send"];
       const out = { overflow: document.documentElement.scrollWidth > window.innerWidth, viewport: window.innerWidth };
       for (const id of ids) {
         const e = document.getElementById(id);
@@ -252,7 +252,7 @@ console.log("\n== Adattamento a mobile (viewport 390x844) ==");
       return JSON.stringify(out);
     })()`);
     check("su mobile non c'è scorrimento orizzontale", m.overflow === false, JSON.stringify(m));
-    const piccoli = ["tabChat", "tabFiles", "statsToggle", "strumentiBtn"].filter((k) => m[k] != null && m[k] < 44);
+    const piccoli = ["tabChat", "tabFiles", "statsToggle", "featBtn"].filter((k) => m[k] != null && m[k] < 44);
     check(
       "i touch target su mobile sono almeno 44px",
       piccoli.length === 0,

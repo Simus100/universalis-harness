@@ -496,7 +496,7 @@ serio deve affrontare.
 | Servizi locali e costi | `decision_m`, `timestral`, pannello *Servizi* | modelli accesi a richiesta, probabilità senza token generati, RAM dichiarata |
 | Sicurezza applicativa | auth, CSRF, confini di percorso, gate dei segreti | fail-closed, test che collaudano il gate stesso |
 | Operazioni | systemd, backup, quote, `docs/RICOSTRUZIONE.md` | un prodotto che si installa, si limita e si ripristina |
-| Grafica e reversibilità | `<style id="tema-2026">` in `dashboard.html`, `docs/RIPRISTINO-RESTYLING-20261219.md` | un restyling racchiuso in un blocco, un ripristino in un comando (`scripts/torna-pre-restyling-20261219.sh`) |
+| Grafica e reversibilità | `scripts/torna-pre-restyling-20261219.sh`, `docs/RIPRISTINO-RESTYLING-20261219.md` | una copia verificata con sha256 + tag git: il restyling si ripristina con un comando, senza toccare il codice a mano |
 
 ---
 

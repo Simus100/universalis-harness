@@ -39,6 +39,24 @@ cd /root/pi-harness
 git checkout restyling-pre-20261219-003937 -- dashboard.html dashboard.mjs manifest.webmanifest sw.js
 ```
 
+## Stato: il restyling è stato ANNULLATO (19 dicembre 2026)
+
+Su richiesta dell'utente la dashboard è tornata alla fotografia delle 00:39 del 19/12/2026 —
+quella di prima di qualunque modifica grafica. Impronte verificate dopo il ripristino:
+
+```
+662c1cf5e3921af681ae0242e737958b28f7813eec3f59800292cdd057a8b20d  dashboard.html
+41b6490752f84335f3b3ae71afd13401bcc6eccdce2f032bdce60cf7800a058b  dashboard.mjs
+f320ac1ce40e9a4d681f294ceb65ab2dc5392becd08c4956cb6a5fc8754a147a  manifest.webmanifest
+a567d69fc67f770121b8b14dc5bd2676d459388ff23c3f12fe89c2e9190863ff  sw.js
+```
+
+I tentativi fatti (token del tema 2026, barra misure nuda, icone SVG, header mobile in due righe,
+pulsante «Strumenti») sono tutti nel futuro del tag `restyling-pre-20261219-003937` e restano
+recuperabili da `git log` e dai tag; la dashboard in esercizio è quella originale.
+Le modifiche ai test che erano state necessarie per quei tentativi (`media/test-memoria.mjs`,
+`media/test-views.mjs`) sono state riportate anche loro alla versione di prima.
+
 ## Che cosa comprende il restyling (per sapere cosa si perde tornando indietro)
 
 Il restyling è tenuto in **due punti soli**, dichiarati qui perché si possano togliere a mano:

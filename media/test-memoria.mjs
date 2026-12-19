@@ -640,9 +640,7 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   // Il difetto precedente, che non deve tornare: statistiche nascoste su qualche larghezza.
   assert(!/mobile-stats[^}]*display: none/.test(html) && !/#statsToggle[^}]*display: none/.test(html), "il pulsante delle statistiche viene nascosto");
   // Il thinking esce dalla barra mobile di proposito: si cambia con /think.
-  // Il thinking è TORNATO nella barra mobile: era stato tolto perché si cambia con /think,
-  // ma l'utente l'ha chiesto esplicitamente («manca il thinking level»).
-  assert(/#thinkSel \{ display: block;/.test(html), "il thinking non è nella barra mobile");
+  assert(/#thinkSel \{ display: none; \}/.test(html), "il thinking occupa ancora la barra mobile");
   assert(/\/think/.test(readFileSync("media/commands.mjs", "utf8")), "il thinking non è più raggiungibile: manca il comando /think");
   assert(html.indexOf('class="statusbar"') > html.indexOf('class="hrow hrow-2"'), "il pallino di stato non è nella riga dei controlli");
   assert(/@media \(max-width: 350px\) \{\s*\.tab-txt \{ display: none/.test(html), "manca l'ultimo risparmio (solo icone) per schermi molto stretti");
@@ -650,8 +648,8 @@ await prova("header mobile: due righe snelle, niente testo fuori dalle pill", as
   // navigazione (margini 49 px a sinistra e 49 a destra misurati a 390, 0 di scarto fra loro).
   // Serve anche annullare il `.tools { width: 100% }` preesistente, che altrimenti teneva il
   // gruppo incollato a sinistra dentro un contenitore largo tutta la riga.
-  assert(/\.hrow-2 \{ display: flex; align-items: center; gap: 4px; \}/.test(html), "la riga 2 non è la fascia unica (due righe in tutto, chieste dall'utente)");
-  assert(/\.hrow-2 \.tools \{ display: contents; \}/.test(html), "i figli dei tools non tornano figli della riga (niente due fasce)");
+  assert(/\.hrow-2 \{ justify-content: center; \}/.test(html), "la riga 2 non è allineata al centro");
+  assert(/\.hrow-2 \.tools \{ flex: 0 1 auto; width: auto/.test(html), "il contenitore dei tools non è stato liberato dalla larghezza 100%");
   return "2 righe · pill integre · statistiche visibili · riga 2 centrata · thinking su /think";
 });
 
