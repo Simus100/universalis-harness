@@ -1771,6 +1771,17 @@ footer {
  *
  * In alto dove VAI (con le parole, che su una riga dedicata tornano leggibili), sotto cosa
  * REGOLI. Risultato misurato: 2 righe, 8 elementi, zero orfani, statistiche sempre visibili. */
+/* L'header si adatta: sta su UNA riga finché ci sta, e va su due quando non c'è più spazio
+ * (telefono in verticale, tablet stretto). Misure a 1440 px: tutti gli elementi in una riga
+ * occupano 1254 px; senza il nome «Universalis Harness» (resta il logo) 1020 px. Quindi il
+ * nome si nasconde sotto i 1260 px — è l'unico elemento che si può togliere senza perdere una
+ * funzione — e da ~1020 px in su la barra resta su una riga sola. Sotto, il flex-wrap manda
+ * a capo il blocco dei controlli: riga 1 la navigazione, riga 2 modello, thinking, Risorse,
+ * Servizi e stato (che è già `justify-content: center` nel blocco qui sotto). */
+@media (max-width: 1260px) {
+  .brandname { display: none; }
+}
+
 @media (max-width: 760px) {
   header { flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 10px; padding-top: calc(7px + env(safe-area-inset-top)); }
   .hrow { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
@@ -1817,6 +1828,14 @@ footer {
 @media (max-width: 350px) {
   .tab-txt { display: none; }
   .tab { padding: 8px 10px; }
+}
+
+/* Sotto i 380 px la riga dei controlli (modello + Risorse + Servizi + stato) misura 354 px su
+ * 340 disponibili: il documento scorreva di lato di 12 px. Si stringe il selettore del modello
+ * (il nome si tronca, il `title` lo dà intero) e il gap del gruppo: la riga torna dentro. */
+@media (max-width: 380px) {
+  #modelSel { max-width: 112px; }
+  .hrow-2 .tools { gap: 4px; }
 }
 
 @media (max-width: 760px) {
