@@ -12063,8 +12063,10 @@ async function salvaChiaveUI(id, btn) {
     if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
     if (input) input.value = "";
     if (esito) {
-      esito.className = "chiave-esito ok";
-      esito.textContent = `Chiave verificata e salvata. Ora il provider offre ${j.modelli ?? "?"} modell${j.modelli === 1 ? "o" : "i"} nel selettore.`;
+      esito.className = j.avviso ? "chiave-esito ko" : "chiave-esito ok";
+      esito.textContent =
+        `Chiave verificata e salvata. Ora il provider offre ${j.modelli ?? "?"} modell${j.modelli === 1 ? "o" : "i"} nel selettore.` +
+        (j.avviso ? ` Attenzione: ${j.avviso}.` : "");
     }
     await caricaChiavi();
   } catch (e) {

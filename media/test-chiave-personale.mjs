@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+/**
+ * Test OFFLINE del provider «chiave personale» (la chiave Claude incollata dall'utente).
+ *
+ * Perché esiste: da questa voce dipende la spesa dell'utente — è il modello più caro del
+ * catalogo — e se il blocco scritto in models.json fosse sbagliato il selettore o non lo
+ * mostrerebbe o mostrerebbe venti modelli Anthropic invece di uno.
+ *
+ * Cosa deve restare vero:
+ *  - nel selettore c'è UNA voce, con l'etichetta «chiave personale!», che punta a Opus 5.6;
+ *  - il blocco models.json non contiene segreti (la chiave sta in auth.json) e descrive un
+ *    modello Anthropic vero: costi, contesto, thinking adattivo, compat;
+ *  - la voce viene per prima nell'ordine del selettore, anche se il provider attivo è un altro;
+ *  - il pannello «chiavi» sa gestire il provider (verifica anthropic, dove trovare la chiave).
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CHIAVE_PERSONALE,
+  PROVIDER_GESTITI,
+  configChiavePersonale,
+  etichettaModello,
+  isChatModel,
+  modelloUtilizzabile,
+  ordinaModelli,
+} from "./providers.mjs";
+
+test("una solo voce: «chiave personale!» su Claude Opus 5.6", () => {
+  assert.equal(CHIAVE_PERSONALE.provider, "chiave-personale");
+  assert.equal(CHIAVE_PERSONALE.modello, "claude-opus-5-6");
+  assert.equal(CHIAVE_PERSONALE.etichetta, "chiave personale!");
+  // l'id del provider NON è «anthropic»: così i modelli built-in di quel provider non si mescolano
+  assert.notEqual(CHIAVE_PERSONALE.provider, "anthropic");
+});
+
+test("il blocco models.json è completo e senza segreti", () => {
+  const cfg = configChiavePersonale();
+  assert.equal(cfg.api, "anthropic-messages");
+  assert.equal(cfg.baseUrl, "https://api.anthropic.com");
+  assert.equal("apiKey" in cfg, false, "nessun apiKey: la chiave sta in auth.json");
+  assert.equal(cfg.models.length, 1);
+  const m = cfg.models[0];
+  assert.equal(m.id, "claude-opus-5-6");
+  assert.equal(m.name, "chiave personale!");
+  assert.equal(etichettaModello(m), "chiave personale!", "l'etichetta nel selettore è quella voluta");
+  assert.equal(m.reasoning, true);
+  assert.deepEqual(m.input, ["text", "image"]);
+  assert.equal(m.contextWindow, 1000000);
+  assert.equal(m.maxTokens, 128000);
+  // listino Anthropic 25/12/2026: Opus 5.6 a $4/$20, cache $0,20 e $5 per MTok
+  assert.deepEqual(m.cost, { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 });
+  // il thinking di Opus 5.6 è adattivo e sempre acceso: «off» non esiste, xhigh/max si dichiarano
+  assert.equal(m.thinkingLevelMap.off, null);
+  assert.equal(m.thinkingLevelMap.xhigh, "xhigh");
+  assert.equal(m.thinkingLevelMap.max, "max");
+  // compat dei modelli Anthropic built-in: senza, il request parlerebbe il dialetto legacy
+  assert.equal(m.compat.forceAdaptiveThinking, true);
+  assert.equal(m.compat.supportsStrictTools, true);
+  assert.equal(m.compat.supportsTemperature, false);
+  // nessun segreto da nessuna parte nel blocco
+  assert.equal(/sk-ant-|apiKey/i.test(JSON.stringify(cfg)), false);
+});
+
+test("il modello entra nel selettore e sta in cima", () => {
+  const m = { id: CHIAVE_PERSONALE.modello, provider: CHIAVE_PERSONALE.provider, name: CHIAVE_PERSONALE.etichetta };
+  assert.equal(isChatModel(m), true, "è un modello da chat");
+  assert.equal(modelloUtilizzabile(m), true, "nessuna restrizione di account come per Codex");
+  const ordinati = ordinaModelli(
+    [
+      { id: "deepseek-flash", provider: "deepseek" },
+      { id: "gemini-4-neon", provider: "google" },
+      m,
+    ],
+    "deepseek",
+  );
+  // la regola è «prima il provider che sta lavorando»: con DeepSeek attivo, la chiave personale
+  // è comunque la prima dei provider non attivi (prima di Google e del resto di DeepSeek)
+  assert.equal(ordinati[0].provider, "deepseek");
+  assert.equal(ordinati[1].provider, CHIAVE_PERSONALE.provider);
+  assert.equal(ordinati.at(-1).provider, "google");
+  // e con il provider attivo, resta prima di tutti
+  const conAttivo = ordinaModelli([{ id: "deepseek-flash", provider: "deepseek" }, m], CHIAVE_PERSONALE.provider);
+  assert.equal(conAttivo[0].provider, CHIAVE_PERSONALE.provider);
+});
+
+test("il pannello «chiavi» sa gestire la chiave personale", () => {
+  const p = PROVIDER_GESTITI.find((x) => x.id === CHIAVE_PERSONALE.provider);
+  assert.ok(p, "il provider è nell'elenco gestito dal pannello");
+  assert.equal(p.verifica, "anthropic", "la verifica usa x-api-key, non Bearer");
+  assert.equal(p.baseUrl, "https://api.anthropic.com");
+  assert.equal(p.modelloAtteso, CHIAVE_PERSONALE.modello);
+  assert.equal(p.envVar, "CHIAVE_PERSONALE_API_KEY");
+  assert.ok(p.dove.startsWith("https://"), "un link dove prendere la chiave");
+  assert.ok(p.nota.includes(CHIAVE_PERSONALE.etichetta), "la nota dice come si chiama nel selettore");
+  // gli altri provider del pannello restano dove sono
+  assert.deepEqual(PROVIDER_GESTITI.map((x) => x.id), ["chiave-personale", "google", "deepseek"]);
+});

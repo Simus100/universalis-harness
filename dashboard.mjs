@@ -64,10 +64,12 @@ import {
 } from "./media/immagini.mjs";
 import { disponibile as googleDisponibile, generaImmagine, improntaChiave, verificaChiave } from "./media/gemini-client.mjs";
 import {
+  CHIAVE_PERSONALE,
   FORMATI_IMMAGINE,
   MODELLI_IMMAGINE,
   MODELLO_IMMAGINE_DEFAULT,
   PROVIDER_GESTITI,
+  configChiavePersonale,
   etichettaModello,
   isChatModel,
   modelloImmagine,
@@ -1060,6 +1062,10 @@ async function writeFileSafe(rel, content) {
 }
 
 // ---- runtime & sessione -------------------------------------------------
+// Il provider «chiave personale» (Claude con la chiave dell'utente) sta in models.json e NON
+// qui: si garantisce che ci sia PRIMA di creare il runtime, altrimenti il modello comparirebbe
+// solo dal secondo avvio. Idempotente e senza segreti (la chiave resta in auth.json).
+await assicuraProviderChiavePersonale();
 const modelRuntime = await ModelRuntime.create({ allowModelNetwork: true });
 
 let model =
@@ -1372,6 +1378,29 @@ async function verificaProviderKey(providerId, key) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20_000);
   try {
+    // Anthropic non usa `Authorization: Bearer`: vuole `x-api-key` e la data-version dell'API.
+    // Con l'header sbagliato risponderebbe 401 anche a una chiave buona, e l'utente leggerebbe
+    // «chiave non valida» avendo incollato la chiave giusta.
+    if (p.verifica === "anthropic") {
+      const res = await fetch(`${p.baseUrl.replace(/\/$/, "")}/v1/models?limit=1000`, {
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+        signal: ctrl.signal,
+      });
+      if (res.status === 401 || res.status === 403) throw new Error(`${p.label} rifiuta la chiave (HTTP ${res.status})`);
+      if (!res.ok) throw new Error(`${p.label} ha risposto HTTP ${res.status}`);
+      if (!p.modelloAtteso) return { ok: true };
+      // La chiave può essere buona e l'account non vedere il modello: meglio dirlo ADESSO che
+      // far scoprire in chat un 404 sul modello.
+      const j = await res.json().catch(() => ({}));
+      const ids = Array.isArray(j?.data) ? j.data.map((m) => String(m?.id || "")) : [];
+      if (ids.length && !ids.includes(p.modelloAtteso)) {
+        return {
+          ok: true,
+          avviso: `la chiave è valida ma non elenca ${p.modelloAtteso}: nel selettore «${CHIAVE_PERSONALE.etichetta}» potrebbe rispondere con un errore di accesso al modello`,
+        };
+      }
+      return { ok: true };
+    }
     let res = await fetch(`${p.baseUrl.replace(/\/$/, "")}/models`, {
       headers: { Authorization: `Bearer ${key}` },
       signal: ctrl.signal,
@@ -1391,6 +1420,32 @@ async function verificaProviderKey(providerId, key) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Garantisce in `~/.pi/agent/models.json` il blocco del provider «chiave personale», che è codice
+ * di questo repository e non configurazione dell'utente: si scrive se manca o se è cambiato, con
+ * un merge che NON tocca gli altri provider e NON contiene segreti (la chiave sta in auth.json).
+ * Ritorna true se ha scritto. Chiamata all'avvio e dopo il salvataggio della chiave.
+ */
+async function assicuraProviderChiavePersonale() {
+  const dir = getAgentDir();
+  const file = join(dir, "models.json");
+  let cfg = {};
+  try {
+    cfg = JSON.parse(await fs.readFile(file, "utf8")) || {};
+  } catch {
+    cfg = {};
+  }
+  cfg.providers = cfg.providers && typeof cfg.providers === "object" ? cfg.providers : {};
+  const atteso = { ...(cfg.providers[CHIAVE_PERSONALE.provider] || {}), ...configChiavePersonale() };
+  if (JSON.stringify(cfg.providers[CHIAVE_PERSONALE.provider]) === JSON.stringify(atteso)) return false;
+  cfg.providers[CHIAVE_PERSONALE.provider] = atteso;
+  await fs.mkdir(dir, { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  await fs.writeFile(tmp, `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o600 });
+  await fs.rename(tmp, file);
+  return true;
 }
 
 /**
@@ -1415,6 +1470,9 @@ async function salvaChiaveProvider(providerId, key) {
   await fs.rename(tmp, file);
   await fs.chmod(file, 0o600).catch(() => {});
   cacheChiaveGoogle = { quando: 0, presente: false };
+  // Il provider «chiave personale» vive in models.json: senza quel blocco la chiave salvata non
+  // avrebbe un modello da accendere. Si garantisce adesso, prima del refresh del runtime.
+  if (providerId === CHIAVE_PERSONALE.provider) await assicuraProviderChiavePersonale();
   // Il runtime tiene le credenziali in memoria: senza questo il modello nuovo comparirebbe
   // solo dopo un riavvio del servizio.
   try {
@@ -6094,13 +6152,20 @@ const server = http.createServer(async (req, res) => {
       const key = String(body.key || "").trim();
       if (key.length < 20) return json(res, 400, { error: "la chiave sembra troppo corta: incollala per intero" });
       if (/\s/.test(key)) return json(res, 400, { error: "la chiave contiene spazi o a capo: ricontrolla il copia-incolla" });
+      let esitoVerifica = null;
       try {
-        await verificaProviderKey(providerId, key);
+        esitoVerifica = await verificaProviderKey(providerId, key);
       } catch (e) {
         return json(res, 400, { error: `chiave non valida: ${String(e?.message || e)}` });
       }
       await salvaChiaveProvider(providerId, key);
-      return json(res, 200, { ok: true, provider: providerId, configured: true, modelli: availableModels().filter((m) => m.provider === providerId).length });
+      return json(res, 200, {
+        ok: true,
+        provider: providerId,
+        configured: true,
+        modelli: availableModels().filter((m) => m.provider === providerId).length,
+        ...(esitoVerifica?.avviso ? { avviso: esitoVerifica.avviso } : {}),
+      });
     }
 
     if (req.method === "GET" && url.pathname === "/api/immagini") {

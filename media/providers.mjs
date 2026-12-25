@@ -119,6 +119,60 @@ export const GOOGLE_CHAT_EXTRA = [
     thinkingLevelMap: { low: "LOW", medium: "MEDIUM", high: "HIGH" },
   },
 ];
+/**
+ * «Chiave personale»: la chiave Anthropic che l'utente incolla nel pannello «chiavi» per usare
+ * Claude con il proprio credito. Nasce da una richiesta esplicita (25/12/2026): una sola voce nel
+ * selettore, con l'etichetta «chiave personale!», che punta al modello più capace — Claude
+ * Opus 5.6 — senza lasciare all'utente la scelta fra venti id.
+ *
+ * Il provider ha un id SUO (`chiave-personale`) e non `anthropic`: così la chiave non si mescola
+ * con l'eventuale account Anthropic del runtime e nel selettore non compaiono i modelli built-in
+ * di quel provider (opus 4.5, sonnet, haiku...): solo la voce voluta.
+ */
+export const CHIAVE_PERSONALE = {
+  provider: "chiave-personale",
+  modello: "claude-opus-5-6",
+  etichetta: "chiave personale!",
+};
+
+/**
+ * Frammento di `~/.pi/agent/models.json` per la chiave personale. Nessun segreto: la chiave sta
+ * in `~/.pi/agent/auth.json` sotto l'id del provider e il runtime la legge da lì.
+ *
+ * Prezzi e capacità: listino Anthropic del 25/12/2026 (claude-opus-5-6, rilasciato il 21/12/2026)
+ * — input $4/MTok, output $20/MTok, cache hit $0,20/MTok, scrittura cache 5 minuti $5/MTok,
+ * contesto 1M, uscita massima 128K. Il thinking è adattivo e sempre acceso, con i livelli di
+ * effort `low`/`medium`/`high`/`xhigh`/`max`: `off` non esiste, e `xhigh`/`max` vanno dichiarati
+ * perché il runtime non li accende da sé. `compat` è quello dei modelli Anthropic built-in
+ * (verificato su `claude-opus-5` del catalogo del runtime): senza, il request parlerebbe il
+ * dialetto legacy del thinking.
+ */
+export function configChiavePersonale() {
+  return {
+    name: "Chiave personale (Claude di Anthropic)",
+    baseUrl: "https://api.anthropic.com",
+    api: "anthropic-messages",
+    models: [
+      {
+        id: CHIAVE_PERSONALE.modello,
+        name: CHIAVE_PERSONALE.etichetta,
+        reasoning: true,
+        input: ["text", "image"],
+        contextWindow: 1000000,
+        maxTokens: 128000,
+        cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+        compat: {
+          supportsMidConvoEffort: true,
+          forceAdaptiveThinking: true,
+          supportsTemperature: false,
+          supportsStrictTools: true,
+        },
+        thinkingLevelMap: { off: null, minimal: null, xhigh: "xhigh", max: "max" },
+      },
+    ],
+  };
+}
+
 export function isChatModel(m) {
   const id = String(m?.id || "");
   if (!id) return false;
@@ -150,8 +204,8 @@ export function modelloUtilizzabile(m) {
  * cercarsi il proprio modello), poi i provider in ordine di importanza, e dentro ogni
  * provider i modelli «consigliati» prima dei legacy.
  */
-const PROVIDER_ORDINE = ["deepseek", "google"];
-const CONSIGLIATI = ["deepseek-flash", ...GOOGLE_CHAT_VISIBILI];
+const PROVIDER_ORDINE = [CHIAVE_PERSONALE.provider, "deepseek", "google"];
+const CONSIGLIATI = [CHIAVE_PERSONALE.modello, "deepseek-flash", ...GOOGLE_CHAT_VISIBILI];
 
 function rango(m) {
   const i = CONSIGLIATI.indexOf(m.id);
@@ -198,6 +252,18 @@ export function configGoogle() {
 
 /** I provider che il pannello «chiavi» sa gestire, con la verifica che sa fare davvero. */
 export const PROVIDER_GESTITI = [
+  {
+    id: CHIAVE_PERSONALE.provider,
+    label: "API key personale (Claude / Anthropic)",
+    envVar: "CHIAVE_PERSONALE_API_KEY",
+    dove: "https://console.anthropic.com/settings/keys",
+    nota: `la tua chiave Claude: nel selettore compare come «${CHIAVE_PERSONALE.etichetta}» e usa il modello più capace, Claude Opus 5.6`,
+    verifica: "anthropic",
+    // l'API Anthropic vuole x-api-key + anthropic-version: la verifica la fa verificaProviderKey
+    baseUrl: "https://api.anthropic.com",
+    // se l'account non vede questo modello la chiave è valida ma non basta: si avvisa
+    modelloAtteso: CHIAVE_PERSONALE.modello,
+  },
   {
     id: "google",
     label: "Google AI Studio (Gemini)",

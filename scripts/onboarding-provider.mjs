@@ -4,6 +4,7 @@
  *
  *   node scripts/onboarding-provider.mjs            # stato: cosa c'è, cosa manca, cosa fare
  *   node scripts/onboarding-provider.mjs --google   # scrive il provider Google in models.json
+ *   node scripts/onboarding-provider.mjs --personale # provider «chiave personale» (Claude)
  *   node scripts/onboarding-provider.mjs --tutto    # tutti i provider del catalogo
  *   node scripts/onboarding-provider.mjs --verifica # chiama i provider e dice se la chiave va
  *
@@ -18,7 +19,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, renameSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
-import { configGoogle, PROVIDER_GESTITI } from "../media/providers.mjs";
+import { configGoogle, configChiavePersonale, CHIAVE_PERSONALE, PROVIDER_GESTITI } from "../media/providers.mjs";
 
 const argv = process.argv.slice(2);
 const ha = (f) => argv.includes(`--${f}`);
@@ -136,8 +137,17 @@ function applica(quali) {
     cfg.providers.deepseek = { ...(cfg.providers.deepseek || {}), apiKey: "$DEEPSEEK_API_KEY" };
     toccato += 1;
   }
+  if (quali.includes("personale")) {
+    // «Chiave personale»: un provider nostro con un solo modello (Claude Opus 5.6). Nel file
+    // niente segreto: la chiave sta in auth.json sotto l'id del provider e la legge il runtime.
+    cfg.providers[CHIAVE_PERSONALE.provider] = {
+      ...(cfg.providers[CHIAVE_PERSONALE.provider] || {}),
+      ...configChiavePersonale(),
+    };
+    toccato += 1;
+  }
   if (!toccato) {
-    console.log(c.y("niente da fare: --google, --deepseek oppure --tutto"));
+    console.log(c.y("niente da fare: --google, --deepseek, --personale oppure --tutto"));
     return;
   }
   scriviConfig(cfg);
@@ -156,6 +166,37 @@ async function verifica() {
     }
   }
   const dk = String(process.env.DEEPSEEK_API_KEY || "").trim();
+  // «Chiave personale»: la chiave può stare in .env o in auth.json (salvata dalla dashboard).
+  let personale = String(process.env.CHIAVE_PERSONALE_API_KEY || "").trim();
+  if (!personale) {
+    try {
+      personale = String(JSON.parse(readFileSync(join(AGENT_DIR, "auth.json"), "utf8"))?.[CHIAVE_PERSONALE.provider]?.key || "").trim();
+    } catch {
+      personale = "";
+    }
+  }
+  if (!personale) {
+    console.log(c.y("Chiave personale (Claude): nessuna chiave in CHIAVE_PERSONALE_API_KEY né in auth.json"));
+  } else {
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/models?limit=1000", {
+        headers: { "x-api-key": personale, "anthropic-version": "2023-06-01" },
+      });
+      if (!res.ok) {
+        console.log(c.r(`Claude: HTTP ${res.status}`));
+      } else {
+        const j = await res.json().catch(() => ({}));
+        const ids = Array.isArray(j?.data) ? j.data.map((m) => m.id) : [];
+        console.log(
+          ids.includes(CHIAVE_PERSONALE.modello)
+            ? c.g(`Claude: chiave valida, ${CHIAVE_PERSONALE.modello} disponibile (${ids.length} modelli visibili)`)
+            : c.y(`Claude: chiave valida, ma ${CHIAVE_PERSONALE.modello} non compare fra i modelli dell'account`),
+        );
+      }
+    } catch (e) {
+      console.log(c.r(`Claude: non raggiungibile — ${e?.message || e}`));
+    }
+  }
   if (!dk) {
     console.log(c.y("DeepSeek: nessuna chiave in DEEPSEEK_API_KEY"));
     return;
@@ -170,6 +211,7 @@ async function verifica() {
 
 if (ha("google")) applica(["google"]);
 else if (ha("deepseek")) applica(["deepseek"]);
-else if (ha("tutto")) applica(["google", "deepseek"]);
+else if (ha("personale")) applica(["personale"]);
+else if (ha("tutto")) applica(["google", "deepseek", "personale"]);
 if (ha("verifica")) await verifica();
 if (!argv.length) stato();
