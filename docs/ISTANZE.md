@@ -375,7 +375,7 @@ si nota solo quando il cliente chiede la funzione promessa dalla skill.
 | Skill | A cosa serve | Dipendenze |
 |---|---|---|
 | `documenti` | crea, modifica ed estrae Word/Excel/PowerPoint/PDF | `python-docx`, `openpyxl`, `python-pptx`, `pypdf`, `reportlab`, `pdfplumber` + LibreOffice |
-| `obiettivi` | scrive ed esegue i goal della scheda Goal via API (`scripts/goal.sh`) | nessuna (usa l'API della dashboard) |
+| `obiettivi` | scrive ed esegue i goal della scheda Goal via API (`skills/obiettivi/scripts/goal.sh`) | nessuna (usa l'API della dashboard) |
 | `creare-skill` | come si scrive e si verifica una skill in questo harness | nessuna |
 
 Le dipendenze Python sono state installate **a livello di sistema** (`/usr/local/lib/python3.12`,

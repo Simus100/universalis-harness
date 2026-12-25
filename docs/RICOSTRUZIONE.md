@@ -76,7 +76,7 @@ hosted). Dettagli e prove in [`media/hyperframes-opzionali.md`](../media/hyperfr
 ### Istruzioni per un'AI che installa da questo repository
 
 1. **Leggi prima** `docs/RICOSTRUZIONE.md` (questo file), `media/tool-rea.md`,
-   `media/hyperframes-opzionali.md`, `media/skill-istanze.md`, `media/skill-collisioni.md`.
+   `media/hyperframes-opzionali.md`, `media/skill-istanze.md`.
 2. **Non aggiungere al repository** binari, modelli, video o archivi: scarica tutto **sulla
    macchina** (in `/opt` se è condiviso fra istanze) e aggiorna solo i testi di questi documenti.
 3. Esegui i prerequisiti di sistema (sezione 1), poi la tabella qui sopra nell'ordine dato:
