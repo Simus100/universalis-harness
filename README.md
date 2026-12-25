@@ -618,7 +618,6 @@ Dettagli su porte, utenti e limiti per più istanze sullo stesso server in
 | [`docs/RICOSTRUZIONE.md`](docs/RICOSTRUZIONE.md) | ripristino da zero: prerequisiti, servizi, quote, sandbox |
 | [`docs/SICUREZZA.md`](docs/SICUREZZA.md) | controlli contro i segreti e che cosa un esito verde **non** dice |
 | [`docs/SYNC-GITHUB.md`](docs/SYNC-GITHUB.md) | cosa viene pubblicato in questo repository e cosa resta fuori |
-| [`docs/CHIAVE-PERSONALE.md`](docs/CHIAVE-PERSONALE.md) | provider «chiave personale»: la propria chiave Claude, una voce nel selettore su Opus 5.5 |
 | [`docs/INTERFACCIA.md`](docs/INTERFACCIA.md) | sistema visivo: token, contrasti, misure su telefono |
 
 ### Provider e chiavi (onboarding di una copia nuova)
@@ -639,12 +638,6 @@ Nel codice e in `models.json` non c'è nessuna chiave: solo il *riferimento* `$G
 Nel selettore Google compaiono **cinque** modelli scelti — Gemini 4 **Hydrogen** e **Neon**, i
 Flash-Lite 3.5 e 3.1 (il più economico), Gemma 4 — perché Google ne pubblica più di venti fra legacy
 e preview e un elenco lungo non è una scelta. La lista bianca sta in `media/providers.mjs`.
-
-Fra i provider del pannello **🔑 chiavi** c'è anche **API key personale (Claude / Anthropic)**: chi
-incolla lì la propria chiave di Claude trova nel selettore **una sola** voce, `chiave personale!`,
-che usa **Claude Opus 5.5** (`claude-opus-5-5`, il più capace fra quelli che il gateway serve). È
-spenta finché la chiave non c'è, e non compare finché manca; la spesa è quella del proprio account
-Anthropic. Dettagli e limiti in [`docs/CHIAVE-PERSONALE.md`](docs/CHIAVE-PERSONALE.md).
 
 ### Che cosa c'è in questo repository
 

@@ -119,75 +119,6 @@ export const GOOGLE_CHAT_EXTRA = [
     thinkingLevelMap: { low: "LOW", medium: "MEDIUM", high: "HIGH" },
   },
 ];
-/**
- * «Chiave personale»: la chiave incollata dall'utente per usare Claude con il proprio credito.
- * Nasce da una richiesta esplicita (25/12/2026): una sola voce nel selettore, con l'etichetta
- * «chiave personale!», che punta al modello più capace — Claude Opus 5.5 — senza lasciare
- * all'utente la scelta fra venti id.
- *
- * La chiave in uso è di un servizio TERZO, VenusAPI (https://api.venusapi.dev): un gateway
- * «New API» che rivende Claude con il protocollo nativo Anthropic (/v1/messages) e con quello
- * OpenAI. Da lì il baseUrl diverso da api.anthropic.com: con l'id ufficiale la chiave veniva
- * rifiutata (HTTP 401) prima che l'indirizzo fosse quello giusto.
- *
- * PERCHÉ 5.5 E NON PIÙ 5.6 (25/12/2026, sera): il gateway elenca ancora `claude-opus-5-6` in
- * `GET /api/pricing` ma NON lo serve — `POST /v1/messages` risponde 503
- * `model_not_found` («No available channel for model claude-opus-5-6 under group auto»), e
- * `GET /v1/models` non lo mette più fra i 34 modelli visibili. In chat l'effetto era: si
- * sceglieva «chiave personale!» e non arrivava nessuna risposta (0 token, errore in ~100 ms).
- * `claude-opus-5-5` risponde 200 con la stessa chiave, e il listino del gateway
- * (`billing_expr`: p*4 + cr*0.2 + cc*5 + c*20) è identico a quello di 5.6: i costi qui sotto
- * non cambiano. Se domani 5.6 torna servito basta rimetterlo in `modello`.
- *
- * Il provider ha un id SUO (`chiave-personale`) e non `anthropic`: così la chiave non si mescola
- * con l'eventuale account Anthropic del runtime e nel selettore non compaiono i modelli built-in
- * di quel provider (opus 4.5, sonnet, haiku...): solo la voce voluta.
- */
-export const CHIAVE_PERSONALE = {
-  provider: "chiave-personale",
-  modello: "claude-opus-5-5",
-  etichetta: "chiave personale!",
-  /** Servizio terzo che ha emesso la chiave: base URL del protocollo Anthropic (senza /v1). */
-  baseUrl: "https://api.venusapi.dev",
-};
-
-/**
- * Frammento di `~/.pi/agent/models.json` per la chiave personale. Nessun segreto: la chiave sta
- * in `~/.pi/agent/auth.json` sotto l'id del provider e il runtime la legge da lì.
- *
- * Prezzi e capacità: listino del gateway per claude-opus-5-5 (25/12/2026, uguale a quello di 5.6)
- * — input $4/MTok, output $20/MTok, cache hit $0,20/MTok, scrittura cache 5 minuti $5/MTok,
- * contesto 1M, uscita massima 128K. Il thinking è adattivo e sempre acceso, con i livelli di
- * effort `low`/`medium`/`high`/`xhigh`/`max`: `off` non esiste, e `xhigh`/`max` vanno dichiarati
- * perché il runtime non li accende da sé. `compat` è quello dei modelli Anthropic built-in
- * (verificato su `claude-opus-5` del catalogo del runtime): senza, il request parlerebbe il
- * dialetto legacy del thinking.
- */
-export function configChiavePersonale() {
-  return {
-    name: "Chiave personale (Claude via VenusAPI)",
-    baseUrl: CHIAVE_PERSONALE.baseUrl,
-    api: "anthropic-messages",
-    models: [
-      {
-        id: CHIAVE_PERSONALE.modello,
-        name: CHIAVE_PERSONALE.etichetta,
-        reasoning: true,
-        input: ["text", "image"],
-        contextWindow: 1000000,
-        maxTokens: 128000,
-        cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-        compat: {
-          supportsMidConvoEffort: true,
-          forceAdaptiveThinking: true,
-          supportsTemperature: false,
-          supportsStrictTools: true,
-        },
-        thinkingLevelMap: { off: null, minimal: null, xhigh: "xhigh", max: "max" },
-      },
-    ],
-  };
-}
 
 export function isChatModel(m) {
   const id = String(m?.id || "");
@@ -220,8 +151,8 @@ export function modelloUtilizzabile(m) {
  * cercarsi il proprio modello), poi i provider in ordine di importanza, e dentro ogni
  * provider i modelli «consigliati» prima dei legacy.
  */
-const PROVIDER_ORDINE = [CHIAVE_PERSONALE.provider, "deepseek", "google"];
-const CONSIGLIATI = [CHIAVE_PERSONALE.modello, "deepseek-flash", ...GOOGLE_CHAT_VISIBILI];
+const PROVIDER_ORDINE = ["deepseek", "google"];
+const CONSIGLIATI = ["deepseek-flash", ...GOOGLE_CHAT_VISIBILI];
 
 function rango(m) {
   const i = CONSIGLIATI.indexOf(m.id);
@@ -261,12 +192,11 @@ export const LIVELLI_THINKING = ["off", "minimal", "low", "medium", "high", "xhi
  *   - un modello senza `reasoning` ha il solo `off`.
  *
  * PERCHÉ CONTA (25/12/2026): prima la dashboard filtrava via anche le voci `undefined`
- * (`map[l] !== null && map[l] !== undefined`). La mappa della chiave personale dichiara solo
- * `off: null, minimal: null, xhigh, max`, quindi in chat i livelli offerti diventavano
- * `xhigh, max` e — peggio — al cambio di modello il livello corrente veniva «riportato» a
- * `xhigh` (il primo della lista sbagliata): Opus 5.5 partiva sempre al massimo sforzo, pensava
- * per minuti e la chat sembrava bloccata. Stessa correzione per l'elenco dei livelli del
- * comando /thinking e per `harness.mjs`.
+ * (`map[l] !== null && map[l] !== undefined`). Una mappa che dichiara solo `off: null,
+ * minimal: null, xhigh, max` faceva offrire in chat i soli `xhigh, max` e — peggio — al cambio
+ * di modello il livello corrente veniva «riportato» a `xhigh`: il modello partiva sempre al
+ * massimo sforzo, pensava per minuti e la chat sembrava bloccata. Stessa correzione per
+ * l'elenco dei livelli del comando /thinking e per `harness.mjs`.
  */
 export function livelliThinkingSupportati(m) {
   if (m?.reasoning === false) return ["off"];
@@ -299,20 +229,6 @@ export function configGoogle() {
 
 /** I provider che il pannello «chiavi» sa gestire, con la verifica che sa fare davvero. */
 export const PROVIDER_GESTITI = [
-  {
-    id: CHIAVE_PERSONALE.provider,
-    label: "API key personale (Claude via VenusAPI)",
-    envVar: "CHIAVE_PERSONALE_API_KEY",
-    dove: "https://api.venusapi.dev/",
-    nota: `servizio terzo VenusAPI, protocollo Anthropic: nel selettore compare come «${CHIAVE_PERSONALE.etichetta}» e usa ${CHIAVE_PERSONALE.modello}`,
-    verifica: "anthropic",
-    // protocollo Anthropic nativo: /v1/messages (api anthropic-messages) + /v1/models per la verifica
-    baseUrl: CHIAVE_PERSONALE.baseUrl,
-    // il gateway SERVE questo id: risponde 200 a POST /v1/messages e lo elenca in GET /v1/models
-    // (verificato il 25/12/2026 sera; `GET /api/pricing` da solo non basta, elenca anche i
-    // modelli senza canale disponibile)
-    modelloAtteso: CHIAVE_PERSONALE.modello,
-  },
   {
     id: "google",
     label: "Google AI Studio (Gemini)",
