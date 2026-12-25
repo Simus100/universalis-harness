@@ -13,7 +13,7 @@
  * stesso codice; il giorno che se ne aggiungesse un secondo, questo è il punto da cambiare.
  */
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** La radice dell'istanza (non un percorso assoluto: i test girano anche sulle copie dei tester). */
@@ -28,13 +28,28 @@ export const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  */
 export function sorgenteFrontend(radice = RADICE) {
   const html = readFileSync(join(radice, "dashboard.html"), "utf8");
-  const tagli = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  // I COMMENTI HTML si tolgono prima di cercare: un commento che nomina un tag di script (per
+  // spiegare dove sta il codice) verrebbe preso per uno script vero — è già successo il 25/12/2026.
+  const senzaCommenti = html.replace(/<!--[\s\S]*?-->/g, "");
+  const tagli = [...senzaCommenti.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (const m of tagli) {
     const attributi = m[1] || "";
     const src = attributi.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
     if (src) {
       const file = src[1].split("?")[0].replace(/^\//, "");
-      return { html, codice: readFileSync(join(radice, file), "utf8"), file, inline: false };
+      // Il percorso deve stare DENTRO la cartella dell'istanza: un src che risale (`../..`) non
+      // deve far leggere file di sistema come se fossero il codice del frontend.
+      const abs = resolve(radice, file);
+      if (abs !== radice && !abs.startsWith(radice + sep)) {
+        throw new Error(`dashboard.html chiede <script src="${src[1]}">, che esce dalla cartella dell'istanza: non lo leggo`);
+      }
+      let codice = "";
+      try {
+        codice = readFileSync(join(radice, file), "utf8");
+      } catch {
+        throw new Error(`dashboard.html chiede <script src="${src[1]}">, ma il file «${file}» non si legge (manca o non è leggibile)`);
+      }
+      return { html, codice, file, inline: false };
     }
     if (m[2] && m[2].trim()) return { html, codice: m[2], file: "dashboard.html", inline: true };
   }
