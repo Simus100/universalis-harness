@@ -80,7 +80,7 @@ else
 
   # 3) le risorse estratte (css e js) sono servite, col tipo giusto e i byte del file su disco
   #    $1 = percorso sulla dashboard (/dashboard.css) · $2 = file su disco (dashboard.css)
-  #    $3 = tipo atteso nell'header Content-Type (text/css | javascript) · $4 = etichetta breve
+  #    $3 = tipo atteso nell'header Content-Type (text/css | text/javascript) · $4 = etichetta breve
   controlla_risorsa() {
     local percorso="$1" file="$2" tipo="$3" etichetta="$4"
     local corpo testa code
@@ -118,7 +118,7 @@ else
     rm -f "$corpo" "$testa"
   }
   controlla_risorsa "/dashboard.css" "dashboard.css" "text/css" "foglio di stile"
-  controlla_risorsa "/dashboard.js" "dashboard.js" "javascript" "JavaScript del frontend"
+  controlla_risorsa "/dashboard.js" "dashboard.js" "text/javascript" "JavaScript del frontend"
 
   # 4) senza credenziali il foglio NON si scarica (sta dentro il controllo di autenticazione)
   for risorsa in /dashboard.css /dashboard.js; do
