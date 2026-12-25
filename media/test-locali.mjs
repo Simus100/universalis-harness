@@ -112,6 +112,31 @@ function controlloCollegamento() {
   esiti.push({ nome: "controllo-turno importato in dashboard.mjs", ok: haImport });
   esiti.push({ nome: "controllo-turno creato (CONTROLLO_TURNO)", ok: haFactory });
   esiti.push({ nome: "controllo-turno fra le extensionFactories", ok: inElenco, nota: inElenco ? "" : "l'estensione non sarebbe attiva" });
+
+  // Il foglio di stile della dashboard sta in dashboard.css (estratto dal <style> inline il
+  // 25/12/2026). I tre pezzi devono restare allineati: il file esiste, l'HTML lo chiede, il
+  // server lo serve. Se ne manca uno la pagina si apre senza stile, e nessun test unitario
+  // se ne accorge — perché il CSS non si esegue.
+  let htmlSorgente = "";
+  try {
+    htmlSorgente = readFileSync(join(RADICE, "dashboard.html"), "utf8");
+  } catch {
+    htmlSorgente = "";
+  }
+  esiti.push({ nome: "dashboard.css esiste (foglio di stile fuori dall'HTML)", ok: existsSync(join(RADICE, "dashboard.css")) });
+  esiti.push({
+    nome: "dashboard.html chiede /dashboard.css",
+    ok: /<link[^>]+rel="stylesheet"[^>]+href="\/dashboard\.css"/.test(htmlSorgente),
+    nota: "senza <link> la pagina si apre senza stile",
+  });
+  esiti.push({
+    nome: "dashboard.mjs serve /dashboard.css",
+    ok: /url\.pathname === "\/dashboard\.css"/.test(s) && /join\(__dirname, "dashboard\.css"\)/.test(s),
+  });
+  esiti.push({
+    nome: "dashboard.html non ha più il <style> inline",
+    ok: !/<style[\s>]/.test(htmlSorgente),
+  });
   return esiti;
 }
 

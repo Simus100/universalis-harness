@@ -5470,6 +5470,19 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Foglio di stile della dashboard: era un blocco <style> di 2.259 righe dentro
+    // dashboard.html, spostato in un file a parte il 25/12/2026. Rotta mirata a UN file (come
+    // per sw.js e i moduli del disegno), non una cartella aperta; sta dopo il controllo di
+    // autenticazione, quindi il foglio si scarica solo da dentro la sessione. `noStore`: come
+    // l'HTML, il CSS non va in cache, altrimenti una modifica si vedrebbe al prossimo avvio.
+    if (req.method === "GET" && url.pathname === "/dashboard.css") {
+      return sendFile(res, join(__dirname, "dashboard.css"), {
+        mime: "text/css; charset=utf-8",
+        noStore: true,
+        headers: { "X-Content-Type-Options": "nosniff" },
+      });
+    }
+
     // Sanitizzatore SVG: è un modulo del CODICE (media/svg-sanitize.mjs), servito al browser
     // dalla stessa origine perché l'anteprima in chat usi esattamente lo stesso codice del
     // server. Rotta mirata a un solo file: non si apre una cartella intera alla pubblicazione.
