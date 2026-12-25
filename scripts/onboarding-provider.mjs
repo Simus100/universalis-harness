@@ -138,7 +138,7 @@ function applica(quali) {
     toccato += 1;
   }
   if (quali.includes("personale")) {
-    // «Chiave personale»: un provider nostro con un solo modello (Claude Opus 5.6). Nel file
+    // «Chiave personale»: un provider nostro con un solo modello (Claude Opus 5.5). Nel file
     // niente segreto: la chiave sta in auth.json sotto l'id del provider e la legge il runtime.
     cfg.providers[CHIAVE_PERSONALE.provider] = {
       ...(cfg.providers[CHIAVE_PERSONALE.provider] || {}),
@@ -179,18 +179,30 @@ async function verifica() {
     console.log(c.y("Chiave personale (Claude): nessuna chiave in CHIAVE_PERSONALE_API_KEY né in auth.json"));
   } else {
     try {
-      const res = await fetch("https://api.anthropic.com/v1/models?limit=1000", {
-        headers: { "x-api-key": personale, "anthropic-version": "2023-06-01" },
-      });
+      // La verifica va fatta sull'HOST del provider, non su api.anthropic.com: la chiave in uso
+      // è di un gateway terzo (VenusAPI) e l'id ufficiale la rifiuta con 401 — un 401 che non
+      // parla della chiave ma dell'indirizzo. Stessi due dialetti della dashboard: x-api-key e,
+      // solo se 401/403, Authorization: Bearer.
+      const base = String(CHIAVE_PERSONALE.baseUrl || "https://api.anthropic.com").replace(/\/$/, "");
+      let res = null;
+      for (const headers of [
+        { "x-api-key": personale, "anthropic-version": "2023-06-01" },
+        { Authorization: `Bearer ${personale}`, "anthropic-version": "2023-06-01" },
+      ]) {
+        res = await fetch(`${base}/v1/models?limit=1000`, { headers });
+        if (res.status !== 401 && res.status !== 403) break;
+      }
       if (!res.ok) {
-        console.log(c.r(`Claude: HTTP ${res.status}`));
+        console.log(c.r(`Claude: HTTP ${res.status} (${base})`));
       } else {
         const j = await res.json().catch(() => ({}));
         const ids = Array.isArray(j?.data) ? j.data.map((m) => m.id) : [];
         console.log(
           ids.includes(CHIAVE_PERSONALE.modello)
             ? c.g(`Claude: chiave valida, ${CHIAVE_PERSONALE.modello} disponibile (${ids.length} modelli visibili)`)
-            : c.y(`Claude: chiave valida, ma ${CHIAVE_PERSONALE.modello} non compare fra i modelli dell'account`),
+            : c.y(
+                `Claude: chiave valida, ma ${CHIAVE_PERSONALE.modello} NON è fra i ${ids.length} modelli serviti dal gateway: in chat «${CHIAVE_PERSONALE.etichetta}» risponderebbe con un errore`,
+              ),
         );
       }
     } catch (e) {

@@ -120,10 +120,24 @@ export const GOOGLE_CHAT_EXTRA = [
   },
 ];
 /**
- * «Chiave personale»: la chiave Anthropic che l'utente incolla nel pannello «chiavi» per usare
- * Claude con il proprio credito. Nasce da una richiesta esplicita (25/12/2026): una sola voce nel
- * selettore, con l'etichetta «chiave personale!», che punta al modello più capace — Claude
- * Opus 5.6 — senza lasciare all'utente la scelta fra venti id.
+ * «Chiave personale»: la chiave incollata dall'utente per usare Claude con il proprio credito.
+ * Nasce da una richiesta esplicita (25/12/2026): una sola voce nel selettore, con l'etichetta
+ * «chiave personale!», che punta al modello più capace — Claude Opus 5.5 — senza lasciare
+ * all'utente la scelta fra venti id.
+ *
+ * La chiave in uso è di un servizio TERZO, VenusAPI (https://api.venusapi.dev): un gateway
+ * «New API» che rivende Claude con il protocollo nativo Anthropic (/v1/messages) e con quello
+ * OpenAI. Da lì il baseUrl diverso da api.anthropic.com: con l'id ufficiale la chiave veniva
+ * rifiutata (HTTP 401) prima che l'indirizzo fosse quello giusto.
+ *
+ * PERCHÉ 5.5 E NON PIÙ 5.6 (25/12/2026, sera): il gateway elenca ancora `claude-opus-5-6` in
+ * `GET /api/pricing` ma NON lo serve — `POST /v1/messages` risponde 503
+ * `model_not_found` («No available channel for model claude-opus-5-6 under group auto»), e
+ * `GET /v1/models` non lo mette più fra i 34 modelli visibili. In chat l'effetto era: si
+ * sceglieva «chiave personale!» e non arrivava nessuna risposta (0 token, errore in ~100 ms).
+ * `claude-opus-5-5` risponde 200 con la stessa chiave, e il listino del gateway
+ * (`billing_expr`: p*4 + cr*0.2 + cc*5 + c*20) è identico a quello di 5.6: i costi qui sotto
+ * non cambiano. Se domani 5.6 torna servito basta rimetterlo in `modello`.
  *
  * Il provider ha un id SUO (`chiave-personale`) e non `anthropic`: così la chiave non si mescola
  * con l'eventuale account Anthropic del runtime e nel selettore non compaiono i modelli built-in
@@ -131,15 +145,17 @@ export const GOOGLE_CHAT_EXTRA = [
  */
 export const CHIAVE_PERSONALE = {
   provider: "chiave-personale",
-  modello: "claude-opus-5-6",
+  modello: "claude-opus-5-5",
   etichetta: "chiave personale!",
+  /** Servizio terzo che ha emesso la chiave: base URL del protocollo Anthropic (senza /v1). */
+  baseUrl: "https://api.venusapi.dev",
 };
 
 /**
  * Frammento di `~/.pi/agent/models.json` per la chiave personale. Nessun segreto: la chiave sta
  * in `~/.pi/agent/auth.json` sotto l'id del provider e il runtime la legge da lì.
  *
- * Prezzi e capacità: listino Anthropic del 25/12/2026 (claude-opus-5-6, rilasciato il 21/12/2026)
+ * Prezzi e capacità: listino del gateway per claude-opus-5-5 (25/12/2026, uguale a quello di 5.6)
  * — input $4/MTok, output $20/MTok, cache hit $0,20/MTok, scrittura cache 5 minuti $5/MTok,
  * contesto 1M, uscita massima 128K. Il thinking è adattivo e sempre acceso, con i livelli di
  * effort `low`/`medium`/`high`/`xhigh`/`max`: `off` non esiste, e `xhigh`/`max` vanno dichiarati
@@ -149,8 +165,8 @@ export const CHIAVE_PERSONALE = {
  */
 export function configChiavePersonale() {
   return {
-    name: "Chiave personale (Claude di Anthropic)",
-    baseUrl: "https://api.anthropic.com",
+    name: "Chiave personale (Claude via VenusAPI)",
+    baseUrl: CHIAVE_PERSONALE.baseUrl,
     api: "anthropic-messages",
     models: [
       {
@@ -254,14 +270,16 @@ export function configGoogle() {
 export const PROVIDER_GESTITI = [
   {
     id: CHIAVE_PERSONALE.provider,
-    label: "API key personale (Claude / Anthropic)",
+    label: "API key personale (Claude via VenusAPI)",
     envVar: "CHIAVE_PERSONALE_API_KEY",
-    dove: "https://console.anthropic.com/settings/keys",
-    nota: `la tua chiave Claude: nel selettore compare come «${CHIAVE_PERSONALE.etichetta}» e usa il modello più capace, Claude Opus 5.6`,
+    dove: "https://api.venusapi.dev/",
+    nota: `servizio terzo VenusAPI, protocollo Anthropic: nel selettore compare come «${CHIAVE_PERSONALE.etichetta}» e usa ${CHIAVE_PERSONALE.modello}`,
     verifica: "anthropic",
-    // l'API Anthropic vuole x-api-key + anthropic-version: la verifica la fa verificaProviderKey
-    baseUrl: "https://api.anthropic.com",
-    // se l'account non vede questo modello la chiave è valida ma non basta: si avvisa
+    // protocollo Anthropic nativo: /v1/messages (api anthropic-messages) + /v1/models per la verifica
+    baseUrl: CHIAVE_PERSONALE.baseUrl,
+    // il gateway SERVE questo id: risponde 200 a POST /v1/messages e lo elenca in GET /v1/models
+    // (verificato il 25/12/2026 sera; `GET /api/pricing` da solo non basta, elenca anche i
+    // modelli senza canale disponibile)
     modelloAtteso: CHIAVE_PERSONALE.modello,
   },
   {

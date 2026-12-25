@@ -7,7 +7,7 @@
  * mostrerebbe o mostrerebbe venti modelli Anthropic invece di uno.
  *
  * Cosa deve restare vero:
- *  - nel selettore c'è UNA voce, con l'etichetta «chiave personale!», che punta a Opus 5.6;
+ *  - nel selettore c'è UNA voce, con l'etichetta «chiave personale!», che punta a Opus 5.5;
  *  - il blocco models.json non contiene segreti (la chiave sta in auth.json) e descrive un
  *    modello Anthropic vero: costi, contesto, thinking adattivo, compat;
  *  - la voce viene per prima nell'ordine del selettore, anche se il provider attivo è un altro;
@@ -25,9 +25,9 @@ import {
   ordinaModelli,
 } from "./providers.mjs";
 
-test("una solo voce: «chiave personale!» su Claude Opus 5.6", () => {
+test("una solo voce: «chiave personale!» su Claude Opus 5.5", () => {
   assert.equal(CHIAVE_PERSONALE.provider, "chiave-personale");
-  assert.equal(CHIAVE_PERSONALE.modello, "claude-opus-5-6");
+  assert.equal(CHIAVE_PERSONALE.modello, "claude-opus-5-5");
   assert.equal(CHIAVE_PERSONALE.etichetta, "chiave personale!");
   // l'id del provider NON è «anthropic»: così i modelli built-in di quel provider non si mescolano
   assert.notEqual(CHIAVE_PERSONALE.provider, "anthropic");
@@ -36,20 +36,24 @@ test("una solo voce: «chiave personale!» su Claude Opus 5.6", () => {
 test("il blocco models.json è completo e senza segreti", () => {
   const cfg = configChiavePersonale();
   assert.equal(cfg.api, "anthropic-messages");
-  assert.equal(cfg.baseUrl, "https://api.anthropic.com");
+  // la chiave è di un servizio terzo (VenusAPI, gateway «New API»): base URL diversa da api.anthropic.com
+  assert.equal(cfg.baseUrl, "https://api.venusapi.dev");
+  assert.equal(CHIAVE_PERSONALE.baseUrl, cfg.baseUrl);
+  // niente /v1 nel baseUrl: il client Anthropic ci aggiunge /v1/messages (con /v1 darebbe /v1/v1/messages)
+  assert.equal(/\/v1\/?$/.test(cfg.baseUrl), false);
   assert.equal("apiKey" in cfg, false, "nessun apiKey: la chiave sta in auth.json");
   assert.equal(cfg.models.length, 1);
   const m = cfg.models[0];
-  assert.equal(m.id, "claude-opus-5-6");
+  assert.equal(m.id, "claude-opus-5-5");
   assert.equal(m.name, "chiave personale!");
   assert.equal(etichettaModello(m), "chiave personale!", "l'etichetta nel selettore è quella voluta");
   assert.equal(m.reasoning, true);
   assert.deepEqual(m.input, ["text", "image"]);
   assert.equal(m.contextWindow, 1000000);
   assert.equal(m.maxTokens, 128000);
-  // listino Anthropic 25/12/2026: Opus 5.6 a $4/$20, cache $0,20 e $5 per MTok
+  // listino del gateway 25/12/2026: Opus 5.5 a $4/$20, cache $0,20 e $5 per MTok
   assert.deepEqual(m.cost, { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 });
-  // il thinking di Opus 5.6 è adattivo e sempre acceso: «off» non esiste, xhigh/max si dichiarano
+  // il thinking di Opus 5.5 è adattivo e sempre acceso: «off» non esiste, xhigh/max si dichiarano
   assert.equal(m.thinkingLevelMap.off, null);
   assert.equal(m.thinkingLevelMap.xhigh, "xhigh");
   assert.equal(m.thinkingLevelMap.max, "max");
@@ -87,7 +91,7 @@ test("il pannello «chiavi» sa gestire la chiave personale", () => {
   const p = PROVIDER_GESTITI.find((x) => x.id === CHIAVE_PERSONALE.provider);
   assert.ok(p, "il provider è nell'elenco gestito dal pannello");
   assert.equal(p.verifica, "anthropic", "la verifica usa x-api-key, non Bearer");
-  assert.equal(p.baseUrl, "https://api.anthropic.com");
+  assert.equal(p.baseUrl, "https://api.venusapi.dev");
   assert.equal(p.modelloAtteso, CHIAVE_PERSONALE.modello);
   assert.equal(p.envVar, "CHIAVE_PERSONALE_API_KEY");
   assert.ok(p.dove.startsWith("https://"), "un link dove prendere la chiave");

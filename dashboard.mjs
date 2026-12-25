@@ -1380,19 +1380,30 @@ async function verificaProviderKey(providerId, key) {
   try {
     // Anthropic non usa `Authorization: Bearer`: vuole `x-api-key` e la data-version dell'API.
     // Con l'header sbagliato risponderebbe 401 anche a una chiave buona, e l'utente leggerebbe
-    // «chiave non valida» avendo incollato la chiave giusta.
+    // «chiave non valida» avendo incollato la chiave giusta. I gateway (New API, VenusAPI) invece
+    // accettano `x-api-key` su /v1/messages e `Authorization: Bearer` su /v1/models: si prova il
+    // primo e, SOLO se risponde 401/403, il secondo.
     if (p.verifica === "anthropic") {
-      const res = await fetch(`${p.baseUrl.replace(/\/$/, "")}/v1/models?limit=1000`, {
-        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-        signal: ctrl.signal,
-      });
+      const base = p.baseUrl.replace(/\/$/, "");
+      const dialetti = [
+        { "x-api-key": key, "anthropic-version": "2023-06-01" },
+        { Authorization: `Bearer ${key}`, "anthropic-version": "2023-06-01" },
+      ];
+      let res = null;
+      for (const headers of dialetti) {
+        res = await fetch(`${base}/v1/models?limit=1000`, { headers, signal: ctrl.signal });
+        if (res.status !== 401 && res.status !== 403) break;
+      }
       if (res.status === 401 || res.status === 403) throw new Error(`${p.label} rifiuta la chiave (HTTP ${res.status})`);
+      if (res.status === 404 || res.status === 405) {
+        throw new Error(`${p.label} non espone l'elenco dei modelli (HTTP ${res.status}): chiave non verificata`);
+      }
       if (!res.ok) throw new Error(`${p.label} ha risposto HTTP ${res.status}`);
       if (!p.modelloAtteso) return { ok: true };
       // La chiave può essere buona e l'account non vedere il modello: meglio dirlo ADESSO che
       // far scoprire in chat un 404 sul modello.
       const j = await res.json().catch(() => ({}));
-      const ids = Array.isArray(j?.data) ? j.data.map((m) => String(m?.id || "")) : [];
+      const ids = Array.isArray(j?.data) ? j.data.map((m) => String(m?.id || m?.model_name || "")) : [];
       if (ids.length && !ids.includes(p.modelloAtteso)) {
         return {
           ok: true,
