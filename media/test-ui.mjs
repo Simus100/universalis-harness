@@ -37,6 +37,7 @@ const mkEl = (id = "el") => ({
   appendChild(c) { this.children.push(c); return c; },
   removeChild(c) { this.children = this.children.filter((x) => x !== c); },
   remove() {},
+  replaceChildren(...figli) { this.children = figli; },
   addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); },
   removeEventListener() {},
   setSelectionRange() {}, focus() {}, blur() {}, click() {},
@@ -99,6 +100,20 @@ const document = {
   activeElement: null,
 };
 const winHandlers = {};
+
+// Il `fetch` del frontend è pilotabile: `fetchFinto(url, opzioni)` decide la risposta per URL e,
+// se restituisce null, si usa il 200-con-JSON-vuoto di sempre. Così i test possono far rispondere
+// alla dashboard un elenco di provider, un 500 o un avviso, invece di verificare solo il caso vuoto.
+// `chiamateFetch` registra le richieste: serve a dimostrare che una funzione NON ha chiamato nulla.
+let fetchFinto = null;
+const chiamateFetch = [];
+const fetchStub = async (url, opzioni = {}) => {
+  const u = String(typeof url === "string" ? url : url?.url || "");
+  chiamateFetch.push({ url: u, opzioni });
+  const r = fetchFinto ? await fetchFinto(u, opzioni) : null;
+  return r || { ok: true, status: 200, json: async () => ({}), text: async () => "", clone() { return this; } };
+};
+
 const window = {
   addEventListener: (t, f) => { (winHandlers[t] = winHandlers[t] || []).push(f); },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -106,7 +121,7 @@ const window = {
   location: { href: "/" },
   // lo script avvolge window.fetch per accorgersi della sessione scaduta: senza questo
   // stub il test si fermava subito ("Cannot read properties of undefined (reading 'bind')")
-  fetch: async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => "", clone() { return this; } }),
+  fetch: fetchStub,
 };
 // nei browser Notification/URL/localStorage sono proprietà di window: lo stub
 // deve rispettarlo, altrimenti i controlli `"Notification" in window` falliscono
@@ -127,7 +142,7 @@ const sandbox = {
   alert: (m) => prompts.push(["alert", m]),
   confirm: () => true,
   prompt: (_m, d) => (prompts.push(["prompt"]), "etichetta-test"),
-  fetch: async () => ({ ok: true, json: async () => ({}), text: async () => "" }),
+  fetch: fetchStub,
   setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
   Date, Math, JSON, Object, Array, String, Number, Boolean, Promise, Set, Map, RegExp, Error, Intl,
   parseFloat, parseInt, isNaN, encodeURIComponent, decodeURIComponent, getComputedStyle: () => ({ lineHeight: "20px" }),
@@ -151,6 +166,7 @@ const accessors = `
   getCrons: () => crons, setCrons: (v) => { crons = v; }, setCronEditing: (v) => { cronEditing = v; },
   cronList: () => document.getElementById("cronList"),
   goalLines, goalForm, TAB_NAMES,
+  caricaChiavi, salvaChiaveUI, rimuoviChiaveUI,
 };`;
 vm.runInContext(code + accessors, sandbox, { filename: "dashboard-html-script.js" });
 const T = sandbox.__t;
@@ -386,6 +402,73 @@ check("il form dei goal non suggerisce più la numerazione a mano", !/placeholde
 for (const scheda of ["chat", "files", "goals", "cron", "skills", "progetto", "agenda", "live"]) {
   check(`/tab accetta «${scheda}»`, T.TAB_NAMES.includes(scheda));
 }
+
+// ---------------- 15. pannello 🔑 chiavi: le card nascono dall'elenco dei provider ----------------
+// (verificato il 25/12/2026 dopo aver tolto il provider «chiave personale»: il pannello deve
+// mostrare ESATTAMENTE i provider che l'API elenca, quante sono le card e cosa dicono)
+const risposta = (corpo, { ok = true, status = 200 } = {}) => ({
+  ok, status, json: async () => corpo, text: async () => JSON.stringify(corpo), clone() { return this; },
+});
+const providerFinti = [
+  { id: "google", label: "Google AI Studio (Gemini)", envVar: "GEMINI_API_KEY", dove: "https://aistudio.google.com/apikey", nota: "testo e immagini", configured: true, fonte: "env", impronta: "…nkcw", modelli: 5 },
+  { id: "deepseek", label: "DeepSeek", envVar: "DEEPSEEK_API_KEY", dove: "https://platform.deepseek.com/api_keys", nota: "modelli di chat", configured: false },
+];
+const listaChiavi = el("chiaviLista");
+const statoChiavi = el("chiaviStato");
+
+listaChiavi.children = [];
+fetchFinto = (u) => (u === "/api/providers" ? risposta({ providers: providerFinti }) : null);
+await T.caricaChiavi();
+check("una card per ogni provider dell'elenco, nessuna cablata nel codice", listaChiavi.children.length === 2, "card: " + listaChiavi.children.length);
+check("il contatore dice 1/2 provider configurati", statoChiavi.textContent === "1/2 provider configurati", JSON.stringify(statoChiavi.textContent));
+const htmlCard = listaChiavi.children.map((c) => String(c.innerHTML || ""));
+check("la card configurata mostra chiave presente, fonte e impronta", htmlCard[0].includes("chiave presente") && htmlCard[0].includes("da env") && htmlCard[0].includes("…nkcw"), htmlCard[0].slice(0, 160));
+check("la card dice quanti modelli offre il provider nel selettore", /5 modell/.test(htmlCard[0]), htmlCard[0].slice(0, 160));
+check("la card senza chiave dice che i suoi modelli non compaiono", htmlCard[1].includes("chiave assente") && htmlCard[1].includes("non compaiono nel selettore"), htmlCard[1].slice(0, 160));
+check("un elenco vuoto dà zero card (nessuna card fissa nel markup)", await (async () => { fetchFinto = () => risposta({ providers: [] }); await T.caricaChiavi(); return listaChiavi.children.length === 0; })());
+check("se l'API risponde 500 l'errore si legge nella scheda invece di restare muti", await (async () => {
+  fetchFinto = () => risposta({ error: "provider esplosi" }, { ok: false, status: 500 });
+  await T.caricaChiavi();
+  return String(listaChiavi.innerHTML).includes("provider esplosi");
+})(), String(listaChiavi.innerHTML).slice(0, 120));
+
+// salvataggio: senza chiave non si chiama il server; con la chiave si manda il POST giusto
+const inputChiave = el("chiave-deepseek");
+const esitoChiave = el("esito-deepseek");
+chiamateFetch.length = 0;
+inputChiave.value = "   ";
+esitoChiave.textContent = "";
+await T.salvaChiaveUI("deepseek", el("salva-deepseek"));
+check("chiave vuota: nessuna richiesta e messaggio chiaro", chiamateFetch.length === 0 && esitoChiave.textContent === "Incolla prima la chiave.", JSON.stringify(esitoChiave.textContent));
+
+let inviato = null;
+inputChiave.value = "sk-finta";
+fetchFinto = (u, o) => {
+  if (u === "/api/providers/key") { inviato = JSON.parse(o.body); return risposta({ ok: true, modelli: 4 }); }
+  if (u === "/api/providers") return risposta({ providers: providerFinti });
+  return null;
+};
+await T.salvaChiaveUI("deepseek", el("salva-deepseek"));
+check("la chiave si manda in POST come JSON {provider, key}", inviato?.provider === "deepseek" && inviato?.key === "sk-finta", JSON.stringify(inviato));
+check("l'input si svuota dopo il salvataggio riuscito", inputChiave.value === "", JSON.stringify(inputChiave.value));
+check("l'esito dice quanti modelli offre ora, in verde", esitoChiave.textContent.includes("4 modelli") && esitoChiave.className.includes("ok"), esitoChiave.textContent);
+
+inputChiave.value = "sk-finta";
+fetchFinto = (u) => u === "/api/providers/key"
+  ? risposta({ ok: true, modelli: 2, avviso: "la chiave è valida ma non elenca il modello" })
+  : risposta({ providers: providerFinti });
+await T.salvaChiaveUI("deepseek", el("salva-deepseek"));
+check("un avviso del server è mostrato come avviso, non come successo pieno", esitoChiave.className.includes("ko") && esitoChiave.textContent.includes("la chiave è valida ma non elenca"), esitoChiave.className + " | " + esitoChiave.textContent);
+
+let corpoRimozione = null;
+fetchFinto = (u, o) => {
+  if (u === "/api/providers/key") { corpoRimozione = JSON.parse(o.body); return risposta({ ok: true }); }
+  if (u === "/api/providers") return risposta({ providers: providerFinti });
+  return null;
+};
+await T.rimuoviChiaveUI("deepseek", el("rimuovi-deepseek"));
+check("rimuovere manda {provider, rimuovi:true}", corpoRimozione?.provider === "deepseek" && corpoRimozione?.rimuovi === true, JSON.stringify(corpoRimozione));
+fetchFinto = null;
 
 console.log(`\nrisultato: ${pass} ok, ${fail} falliti`);
 process.exit(fail ? 1 : 0);
