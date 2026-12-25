@@ -11,6 +11,8 @@
  *  - il blocco models.json non contiene segreti (la chiave sta in auth.json) e descrive un
  *    modello Anthropic vero: costi, contesto, thinking adattivo, compat;
  *  - la voce viene per prima nell'ordine del selettore, anche se il provider attivo è un altro;
+ *  - i livelli di thinking offerti in chat sono quelli veri (low/medium/high/xhigh/max), non
+ *    solo xhigh/max: senza quel filtro la chat obbligava Opus a pensare sempre al massimo;
  *  - il pannello «chiavi» sa gestire il provider (verifica anthropic, dove trovare la chiave).
  */
 import { test } from "node:test";
@@ -21,6 +23,7 @@ import {
   configChiavePersonale,
   etichettaModello,
   isChatModel,
+  livelliThinkingSupportati,
   modelloUtilizzabile,
   ordinaModelli,
 } from "./providers.mjs";
@@ -85,6 +88,22 @@ test("il modello entra nel selettore e sta in cima", () => {
   // e con il provider attivo, resta prima di tutti
   const conAttivo = ordinaModelli([{ id: "deepseek-flash", provider: "deepseek" }, m], CHIAVE_PERSONALE.provider);
   assert.equal(conAttivo[0].provider, CHIAVE_PERSONALE.provider);
+});
+
+test("i livelli di thinking offerti in chat sono quelli veri", () => {
+  const m = configChiavePersonale().models[0];
+  // La mappa dichiara solo off:null, minimal:null, xhigh, max: low/medium/high valgono per
+  // default (come fa il runtime). Prima la dashboard li scartava perché non erano in mappa e
+  // offriva solo xhigh/max: al cambio modello il livello veniva «riportato» a xhigh.
+  assert.deepEqual(livelliThinkingSupportati(m), ["low", "medium", "high", "xhigh", "max"]);
+  // modello con mappa completa (come DeepSeek-Flash): i null tolgono, il resto resta
+  assert.deepEqual(
+    livelliThinkingSupportati({ reasoning: true, thinkingLevelMap: { off: null, minimal: null, medium: null, xhigh: null, max: "max" } }),
+    ["low", "high", "max"],
+  );
+  // senza mappa si offrono tutti i livelli; un modello non reasoning ha il solo off
+  assert.deepEqual(livelliThinkingSupportati({ reasoning: true }), ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+  assert.deepEqual(livelliThinkingSupportati({ reasoning: false }), ["off"]);
 });
 
 test("il pannello «chiavi» sa gestire la chiave personale", () => {

@@ -29,6 +29,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { createAskBroker } from "./media/ask-broker.mjs";
 import { createAskExtension } from "./media/ask-tool.mjs";
+import { LIVELLI_THINKING, livelliThinkingSupportati } from "./media/providers.mjs";
 
 // ---- argomenti CLI -----------------------------------------------------
 function arg(name, fallback) {
@@ -36,7 +37,7 @@ function arg(name, fallback) {
   return i !== -1 && argv[i + 1] ? argv[i + 1] : fallback;
 }
 
-const ALL_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const ALL_LEVELS = [...LIVELLI_THINKING];
 const wantModel = arg("model", "deepseek-flash");
 let thinkingLevel = arg("think", "high");
 
@@ -134,11 +135,9 @@ async function answerInTerminal(req) {
   }
 }
 
-// livelli supportati per il modello corrente
+// livelli supportati per il modello corrente (semantica del runtime: vedi providers.mjs)
 function supportedLevels(m) {
-  const map = m?.thinkingLevelMap;
-  if (!map) return ALL_LEVELS;
-  return ALL_LEVELS.filter((l) => map[l] !== null && map[l] !== undefined);
+  return livelliThinkingSupportati(m);
 }
 
 function printThinkingInfo() {

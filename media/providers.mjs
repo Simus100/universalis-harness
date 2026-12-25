@@ -249,6 +249,37 @@ export function etichettaModello(m) {
   return String(m?.id || "");
 }
 
+/** I sette livelli del runtime, in ordine di intensità. */
+export const LIVELLI_THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/**
+ * Livelli di thinking che il modello accetta DAVVERO — stessa semantica di
+ * `getSupportedThinkingLevels` del runtime (pi-coding-agent):
+ *   - una voce `null` nella mappa SPEGNE quel livello (`off: null` = niente thinking);
+ *   - `off`, `minimal`, `low`, `medium`, `high` valgono per default (la mappa serve a toglierli);
+ *   - `xhigh` e `max` esistono solo se dichiarati esplicitamente;
+ *   - un modello senza `reasoning` ha il solo `off`.
+ *
+ * PERCHÉ CONTA (25/12/2026): prima la dashboard filtrava via anche le voci `undefined`
+ * (`map[l] !== null && map[l] !== undefined`). La mappa della chiave personale dichiara solo
+ * `off: null, minimal: null, xhigh, max`, quindi in chat i livelli offerti diventavano
+ * `xhigh, max` e — peggio — al cambio di modello il livello corrente veniva «riportato» a
+ * `xhigh` (il primo della lista sbagliata): Opus 5.5 partiva sempre al massimo sforzo, pensava
+ * per minuti e la chat sembrava bloccata. Stessa correzione per l'elenco dei livelli del
+ * comando /thinking e per `harness.mjs`.
+ */
+export function livelliThinkingSupportati(m) {
+  if (m?.reasoning === false) return ["off"];
+  const map = m?.thinkingLevelMap;
+  if (!map) return [...LIVELLI_THINKING];
+  return LIVELLI_THINKING.filter((l) => {
+    const mapped = map[l];
+    if (mapped === null) return false;
+    if (l === "xhigh" || l === "max") return mapped !== undefined;
+    return true;
+  });
+}
+
 /**
  * Frammento di `~/.pi/agent/models.json` per Google AI Studio.
  *

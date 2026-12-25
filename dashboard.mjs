@@ -72,6 +72,7 @@ import {
   configChiavePersonale,
   etichettaModello,
   isChatModel,
+  livelliThinkingSupportati,
   modelloImmagine,
   modelloUtilizzabile,
   ordinaModelli,
@@ -3059,10 +3060,10 @@ const schedulerTimer = setInterval(schedulerTick, TICK_MS);
 if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
 
 // ---- stats --------------------------------------------------------------
+// La semantica dei livelli è quella del runtime (vedi livelliThinkingSupportati in
+// media/providers.mjs): qui solo l'alias storico usato dal resto della dashboard.
 function supportedLevels(m) {
-  const map = m?.thinkingLevelMap;
-  if (!map) return ALL_LEVELS;
-  return ALL_LEVELS.filter((l) => map[l] !== null && map[l] !== undefined);
+  return livelliThinkingSupportati(m);
 }
 
 function getGitBranch() {
