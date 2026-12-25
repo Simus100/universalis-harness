@@ -7,9 +7,9 @@
 
 Generata il 2026-12-25 da `scripts/mappa-dashboard.mjs`.
 
-- `dashboard.mjs` — **7732 righe**, 33 sezioni, 176 funzioni di primo livello, 117 costanti, 50 globali mutabili, 102 rotte API
+- `dashboard.mjs` — **7740 righe**, 33 sezioni, 176 funzioni di primo livello, 117 costanti, 50 globali mutabili, 102 rotte API
 - `dashboard.html` — **702 righe**: 1 di `script`, 701 di markup; 440 funzioni nello script
-- `media/*.mjs` — **53 moduli** di codice fuori dal monolite (58 file di test a parte)
+- `media/*.mjs` — **53 moduli** di codice fuori dal monolite (59 file di test a parte)
 - `dashboard.css` — **2258 righe** (161 KB) di foglio di stile: il blocco CSS che prima stava dentro `dashboard.html`, servito da `/dashboard.css`
 - `dashboard.js` — **11553 righe** (515 KB) di JavaScript del frontend: il blocco che prima stava dentro `dashboard.html`, servito da `/dashboard.js`
 
@@ -56,7 +56,7 @@ Generata il 2026-12-25 da `scripts/mappa-dashboard.mjs`.
 | 4583 | 431 | documenti PDF |
 | 5014 | 110 | HTTP helpers |
 | 5124 | 78 | prompt con allegati |
-| 5202 | 2531 | HTTP server |
+| 5202 | 2539 | HTTP server |
 
 ## dashboard.mjs — funzioni di primo livello (176)
 
@@ -237,7 +237,7 @@ Generata il 2026-12-25 da `scripts/mappa-dashboard.mjs`.
 | 5062 | 36 | `json` | HTTP helpers |
 | 5098 | 20 | `errorResponse` | HTTP helpers |
 | 5118 | 12 | `contentDisposition` | HTTP helpers |
-| 5130 | 2603 | `buildPromptPayload` | prompt con allegati |
+| 5130 | 2611 | `buildPromptPayload` | prompt con allegati |
 
 ## dashboard.mjs — globali mutabili (50)
 
@@ -461,108 +461,108 @@ Per prefisso:
 
 | riga | percorso |
 |---:|---|
-| 5236 | `/api/state` |
-| 5244 | `/api/contesto` |
-| 5268 | `/api/commands` |
-| 5276 | `/api/command` |
-| 5290 | `/api/skills` |
-| 5295 | `/api/skills` |
-| 5313 | `/api/skills/upload` |
-| 5367 | `/api/skills/upload-zip` |
-| 5386 | `/api/skills/delete` |
-| 5409 | `/api/health` |
-| 5580 | `/api/memoria` |
-| 5592 | `/api/memoria/proiezione` |
-| 5598 | `/api/memoria/proiezione/calcola` |
-| 5606 | `/api/memoria/frammento` |
-| 5629 | `/api/memoria/genera` |
-| 5658 | `/api/memoria/parole` |
-| 5669 | `/api/memoria/simili` |
-| 5678 | `/api/memoria/cerca` |
-| 5686 | `/api/memoria/grafo` |
-| 5695 | `/api/memoria/nodo` |
-| 5705 | `/api/memoria/ricostruisci` |
-| 5788 | `/api/decision_m` |
-| 5792 | `/api/decision_m` |
-| 5838 | `/api/decision_m/decide` |
-| 5861 | `/api/timestral` |
-| 5887 | `/api/timestral` |
-| 5916 | `/api/timestral/insight` |
-| 5940 | `/api/timestral/backtest` |
-| 5973 | `/api/timestral/dati/elimina` |
-| 5987 | `/api/timestral/dati` |
-| 6009 | `/api/timestral/forecast` |
-| 6052 | `/api/providers` |
-| 6099 | `/api/providers` |
-| 6110 | `/api/providers/key` |
-| 6140 | `/api/immagini` |
-| 6157 | `/api/immagini` |
-| 6177 | `/api/immagini/genera` |
-| 6237 | `/api/ask` |
-| 6242 | `/api/ask` |
-| 6257 | `/api/ask/respond` |
-| 6274 | `/api/prompt` |
-| 6329 | `/api/abort` |
-| 6350 | `/api/messages/edit` |
-| 6350 | `/api/messages/regenerate` |
-| 6351 | `/api/messages/edit` |
-| 6381 | `/api/chat/upload` |
-| 6410 | `/api/sessions` |
-| 6415 | `/api/sessions/search` |
-| 6421 | `/api/search/files` |
-| 6442 | `/api/sessions/export` |
-| 6480 | `/api/sessions/new` |
-| 6488 | `/api/sessions/open` |
-| 6500 | `/api/sessions/rename` |
-| 6523 | `/api/sessions/delete` |
-| 6542 | `/api/goals` |
-| 6547 | `/api/goals` |
-| 6564 | `/api/goals/delete` |
-| 6576 | `/api/goals/execute` |
-| 6599 | `/api/progetto` |
-| 6603 | `/api/progetto` |
-| 6658 | `/api/schedules` |
-| 6663 | `/api/schedules/validate` |
-| 6675 | `/api/schedules` |
-| 6692 | `/api/schedules/toggle` |
-| 6711 | `/api/schedules/delete` |
-| 6724 | `/api/schedules/run` |
-| 6737 | `/api/schedules/log` |
-| 6747 | `/api/thinking` |
-| 6761 | `/api/subagents` |
-| 6783 | `/api/browser` |
-| 6808 | `/api/browser/live` |
-| 6814 | `/api/browser/live/frame` |
-| 6821 | `/api/browser/open` |
-| 6833 | `/api/browser/press` |
-| 6850 | `/api/browser/inserttext` |
-| 6865 | `/api/browser/reload` |
-| 6876 | `/api/browser/history` |
-| 6888 | `/api/browser/viewport` |
-| 6899 | `/api/browser/watch` |
-| 6914 | `/api/browser/input` |
-| 6932 | `/api/browser/control` |
-| 6950 | `/api/compact` |
-| 6985 | `/api/model` |
-| 7008 | `/api/files` |
-| 7012 | `/api/file` |
-| 7016 | `/api/file` |
-| 7034 | `/api/file/mkdir` |
-| 7043 | `/api/file/rename` |
-| 7074 | `/api/file/delete` |
-| 7088 | `/api/resolve-files` |
-| 7104 | `/api/download` |
-| 7135 | `/api/image` |
-| 7216 | `/api/video` |
-| 7341 | `/api/pdf` |
-| 7516 | `/api/tts` |
-| 7527 | `/api/tts/job` |
-| 7544 | `/api/tts` |
-| 7572 | `/api/tts/prefs` |
-| 7579 | `/api/tts/export` |
-| 7589 | `/api/tts/poda` |
-| 7592 | `/api/tts/audio` |
-| 7633 | `/api/upload` |
+| 5244 | `/api/state` |
+| 5252 | `/api/contesto` |
+| 5276 | `/api/commands` |
+| 5284 | `/api/command` |
+| 5298 | `/api/skills` |
+| 5303 | `/api/skills` |
+| 5321 | `/api/skills/upload` |
+| 5375 | `/api/skills/upload-zip` |
+| 5394 | `/api/skills/delete` |
+| 5417 | `/api/health` |
+| 5588 | `/api/memoria` |
+| 5600 | `/api/memoria/proiezione` |
+| 5606 | `/api/memoria/proiezione/calcola` |
+| 5614 | `/api/memoria/frammento` |
+| 5637 | `/api/memoria/genera` |
+| 5666 | `/api/memoria/parole` |
+| 5677 | `/api/memoria/simili` |
+| 5686 | `/api/memoria/cerca` |
+| 5694 | `/api/memoria/grafo` |
+| 5703 | `/api/memoria/nodo` |
+| 5713 | `/api/memoria/ricostruisci` |
+| 5796 | `/api/decision_m` |
+| 5800 | `/api/decision_m` |
+| 5846 | `/api/decision_m/decide` |
+| 5869 | `/api/timestral` |
+| 5895 | `/api/timestral` |
+| 5924 | `/api/timestral/insight` |
+| 5948 | `/api/timestral/backtest` |
+| 5981 | `/api/timestral/dati/elimina` |
+| 5995 | `/api/timestral/dati` |
+| 6017 | `/api/timestral/forecast` |
+| 6060 | `/api/providers` |
+| 6107 | `/api/providers` |
+| 6118 | `/api/providers/key` |
+| 6148 | `/api/immagini` |
+| 6165 | `/api/immagini` |
+| 6185 | `/api/immagini/genera` |
+| 6245 | `/api/ask` |
+| 6250 | `/api/ask` |
+| 6265 | `/api/ask/respond` |
+| 6282 | `/api/prompt` |
+| 6337 | `/api/abort` |
+| 6358 | `/api/messages/edit` |
+| 6358 | `/api/messages/regenerate` |
+| 6359 | `/api/messages/edit` |
+| 6389 | `/api/chat/upload` |
+| 6418 | `/api/sessions` |
+| 6423 | `/api/sessions/search` |
+| 6429 | `/api/search/files` |
+| 6450 | `/api/sessions/export` |
+| 6488 | `/api/sessions/new` |
+| 6496 | `/api/sessions/open` |
+| 6508 | `/api/sessions/rename` |
+| 6531 | `/api/sessions/delete` |
+| 6550 | `/api/goals` |
+| 6555 | `/api/goals` |
+| 6572 | `/api/goals/delete` |
+| 6584 | `/api/goals/execute` |
+| 6607 | `/api/progetto` |
+| 6611 | `/api/progetto` |
+| 6666 | `/api/schedules` |
+| 6671 | `/api/schedules/validate` |
+| 6683 | `/api/schedules` |
+| 6700 | `/api/schedules/toggle` |
+| 6719 | `/api/schedules/delete` |
+| 6732 | `/api/schedules/run` |
+| 6745 | `/api/schedules/log` |
+| 6755 | `/api/thinking` |
+| 6769 | `/api/subagents` |
+| 6791 | `/api/browser` |
+| 6816 | `/api/browser/live` |
+| 6822 | `/api/browser/live/frame` |
+| 6829 | `/api/browser/open` |
+| 6841 | `/api/browser/press` |
+| 6858 | `/api/browser/inserttext` |
+| 6873 | `/api/browser/reload` |
+| 6884 | `/api/browser/history` |
+| 6896 | `/api/browser/viewport` |
+| 6907 | `/api/browser/watch` |
+| 6922 | `/api/browser/input` |
+| 6940 | `/api/browser/control` |
+| 6958 | `/api/compact` |
+| 6993 | `/api/model` |
+| 7016 | `/api/files` |
+| 7020 | `/api/file` |
+| 7024 | `/api/file` |
+| 7042 | `/api/file/mkdir` |
+| 7051 | `/api/file/rename` |
+| 7082 | `/api/file/delete` |
+| 7096 | `/api/resolve-files` |
+| 7112 | `/api/download` |
+| 7143 | `/api/image` |
+| 7224 | `/api/video` |
+| 7349 | `/api/pdf` |
+| 7524 | `/api/tts` |
+| 7535 | `/api/tts/job` |
+| 7552 | `/api/tts` |
+| 7580 | `/api/tts/prefs` |
+| 7587 | `/api/tts/export` |
+| 7597 | `/api/tts/poda` |
+| 7600 | `/api/tts/audio` |
+| 7641 | `/api/upload` |
 
 ## dashboard.html — i blocchi
 
@@ -1064,17 +1064,17 @@ Per prefisso:
 | `media/make-test-pdf.mjs` | 76 |
 | `media/contesto-tool.mjs` | 75 |
 | `media/tool-result-limite.mjs` | 72 |
+| `media/frontend-sorgente.mjs` | 67 |
 | `media/verifica-catena-turno.mjs` | 62 |
 | `media/oauth-login-codex.mjs` | 58 |
 | `media/create-goal-opt.mjs` | 55 |
 | `media/update-goal.mjs` | 54 |
-| `media/frontend-sorgente.mjs` | 52 |
 | `media/ui-proxy-test.mjs` | 42 |
 | `media/check-skills-loader.mjs` | 38 |
 | `media/tool-strict.mjs` | 34 |
 | `media/check-html-js.mjs` | 33 |
 | `media/xff-echo.mjs` | 26 |
 
-### Test (58 file)
+### Test (59 file)
 
-`ask-browser` · `ask-cli` · `ask-live` · `ask-toggle` · `ask` · `browser-tool-output` · `chat-resync-browser` · `chat-switch-race` · `chat-switch-timing` · `chat-switch` · `contesto` · `context-editing` · `controllo-turno` · `decision-m-ui` · `decision-m` · `functions` · `funzionalita-browser` · `hardening` · `image-api` · `image-ui` · `image-util` · `live-input` · `locali` · `mappa` · `mcp-client` · `md-render` · `memoria-audit` · `memoria-decoder` · `memoria-proiezione` · `memoria` · `palette` · `pdf-ui` · `pdf` · `progetto` · `provider-google` · `skill-collisioni` · `skill-groups-ui` · `skill-routing` · `social-publish` · `static` · `stream-reconnect-live` · `stream-replay` · `stream-resilience` · `stream-tools-browser` · `svg-preview` · `svg-sanitize` · `svg-sanitizer-retry` · `svg-stream` · `timestral` · `tool-result-limite` · `tool-strict` · `tts-download` · `turno-guardia` · `ui` · `video-ui` · `video` · `views` · `websearch-bug`
+`ask-browser` · `ask-cli` · `ask-live` · `ask-toggle` · `ask` · `browser-tool-output` · `chat-resync-browser` · `chat-switch-race` · `chat-switch-timing` · `chat-switch` · `contesto` · `context-editing` · `controllo-turno` · `decision-m-ui` · `decision-m` · `frontend-sorgente` · `functions` · `funzionalita-browser` · `hardening` · `image-api` · `image-ui` · `image-util` · `live-input` · `locali` · `mappa` · `mcp-client` · `md-render` · `memoria-audit` · `memoria-decoder` · `memoria-proiezione` · `memoria` · `palette` · `pdf-ui` · `pdf` · `progetto` · `provider-google` · `skill-collisioni` · `skill-groups-ui` · `skill-routing` · `social-publish` · `static` · `stream-reconnect-live` · `stream-replay` · `stream-resilience` · `stream-tools-browser` · `svg-preview` · `svg-sanitize` · `svg-sanitizer-retry` · `svg-stream` · `timestral` · `tool-result-limite` · `tool-strict` · `tts-download` · `turno-guardia` · `ui` · `video-ui` · `video` · `views` · `websearch-bug`

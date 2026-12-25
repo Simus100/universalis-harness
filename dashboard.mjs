@@ -5212,6 +5212,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/login") return await handleLogin(req, res, url);
     if (url.pathname === "/logout") return handleLogout(req, res);
 
+    // HEAD risponde come GET, senza il corpo: lo vuole il protocollo HTTP, e serve ai
+    // monitoraggi e a `curl -I`, che fino al 25/12/2026 prendevano 404 su tutto (le rotte
+    // guardano `req.method === "GET"`). Invece di toccare una rotta per volta, la HEAD si
+    // tratta come una GET qui: Node scarta il corpo da sé (l'header Content-Length resta
+    // quello vero) e ogni rotta — pagina, /dashboard.css, /dashboard.js, /api/* — risponde
+    // con lo stato giusto. Sta DOPO /logout, che ha senso su qualunque metodo.
+    if (req.method === "HEAD") req.method = "GET";
+
     const blockedLeft = authBlockMsLeft(req);
     if (blockedLeft > 0) return tooManyRequests(req, res, blockedLeft, url);
     const auth = checkAuth(req);

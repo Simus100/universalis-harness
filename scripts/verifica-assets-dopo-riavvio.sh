@@ -130,7 +130,17 @@ else
     fi
   done
 
-  # 5) il resto della dashboard è vivo (modello, stato)
+  # 5) HEAD: come GET, senza corpo (monitoraggi, curl -I). Prima del 25/12/2026 dava 404 su tutto.
+  for risorsa in / /dashboard.css /dashboard.js /api/health; do
+    code_head="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -I -u "$DASH_USER:$DASH_PASSWORD" "$BASE$risorsa" 2>/dev/null || true)"
+    if [ "$code_head" = "200" ]; then
+      ok "HEAD $risorsa → 200 (come GET, senza corpo)"
+    else
+      ko "HEAD $risorsa → $code_head (atteso 200)"
+    fi
+  done
+
+  # 6) il resto della dashboard è vivo (modello, stato)
   salute="$(curl -s --max-time 10 -u "$DASH_USER:$DASH_PASSWORD" "$BASE/api/health" 2>/dev/null || true)"
   if echo "$salute" | grep -q '"ok":true'; then
     ok "/api/health dice ok"
