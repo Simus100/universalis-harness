@@ -611,6 +611,7 @@ Dettagli su porte, utenti e limiti per più istanze sullo stesso server in
 | dove | cosa |
 |---|---|
 | [`docs/MANUALE.md`](docs/MANUALE.md) | guida operativa completa: chat, file manager, viste, comandi, API, sicurezza, backup, test |
+| [`docs/MAPPA.md`](docs/MAPPA.md) | dove sta cosa in `dashboard.mjs` e `dashboard.html`: sezioni, funzioni, globali, rotte API (generata da `scripts/mappa-dashboard.mjs`) |
 | [`docs/MEMORIA.md`](docs/MEMORIA.md) | episodi, grafo, wiki, ricerca e che cosa non viene mai pubblicato |
 | [`docs/MISURE-CONTESTO.md`](docs/MISURE-CONTESTO.md) | come si misura il contesto di un agente: protocollo, cifre, punto di pareggio, limiti |
 | [`docs/TIMESTRAL.md`](docs/TIMESTRAL.md) | previsioni su serie temporali: metodo, backtest, limiti |
