@@ -15,7 +15,21 @@ import vm from "node:vm";
 // e sulle istanze dei tester, che vivono in cartelle diverse (allineamento 2026-11-01).
 const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(RADICE, "dashboard.html"), "utf8");
-const code = html.split("<script>")[1].split("</script>")[0];
+
+/**
+ * Il primo blocco <script> INLINE del documento (quello senza attributo `src`).
+ *
+ * Prima si faceva `html.split("<script>")[1]`: funzionava finché il primo `<script>` del file
+ * era quello inline. Basta che davanti ne compaia uno con `src` (o che il tag abbia un
+ * attributo) e i test leggono il blocco sbagliato — o niente. Qui si cerca il blocco senza
+ * `src`, qualunque sia il suo posto e qualunque attributo abbia.
+ */
+function scriptInline(documento) {
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (let m; (m = re.exec(documento)); ) if (!/\bsrc\s*=/i.test(m[1])) return m[2];
+  throw new Error("dashboard.html: nessun blocco <script> inline trovato");
+}
+const code = scriptInline(html);
 
 let pass = 0, fail = 0;
 const ok = (m) => { console.log("  ✔ " + m); pass++; };

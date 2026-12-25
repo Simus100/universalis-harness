@@ -119,6 +119,15 @@ test("ogni modulo media/*.mjs citato nella mappa esiste su disco", () => {
   assert.deepEqual(inesistenti, [], `moduli citati che non esistono: ${inesistenti.join(", ")}`);
 });
 
+test("il foglio di stile esterno, se c'è, è dichiarato nella mappa con le righe vere", () => {
+  if (!dati.cssEsterno) return; // nessun CSS esterno: niente da controllare
+  assert.ok(existsSync(join(RADICE, "dashboard.css")), "la mappa cita dashboard.css ma il file non c'è");
+  assert.ok(
+    documento.includes(`dashboard.css\` — **${dati.cssEsterno} righe**`),
+    `la mappa non dichiara dashboard.css con le righe vere — ${RIGENERA}`,
+  );
+});
+
 test("i conteggi dichiarati in testa alla mappa sono quelli veri", () => {
   assert.match(documento, new RegExp(`\\*\\*${dati.righeServer} righe\\*\\*, ${dati.sezioni.length} sezioni`));
   assert.match(documento, /\*\*14508 righe\*\*|\*\*\d+ righe\*\*: .* di `script`/);

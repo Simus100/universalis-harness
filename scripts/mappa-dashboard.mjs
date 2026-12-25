@@ -189,6 +189,15 @@ export function genera(radice = RADICE) {
   const s = analizzaServer(serverTesto);
   const f = analizzaFrontend(htmlTesto);
   const mod = analizzaModuli(radice);
+  // Il foglio di stile: dal 25/12/2026 il CSS non è più dentro dashboard.html ma in
+  // dashboard.css (servito da /dashboard.css). Se c'è, la mappa lo dichiara.
+  let cssEsterno = null;
+  try {
+    const cssTesto = readFileSync(join(radice, "dashboard.css"), "utf8");
+    cssEsterno = { righe: cssTesto.split("\n").length, kb: Math.round(Buffer.byteLength(cssTesto) / 1024) };
+  } catch {
+    cssEsterno = null;
+  }
 
   const L = [];
   L.push(
@@ -204,6 +213,11 @@ export function genera(radice = RADICE) {
     `- \`dashboard.mjs\` — **${s.righe} righe**, ${s.sezioni.length} sezioni, ${s.funzioni.length} funzioni di primo livello, ${s.costanti.length} costanti, ${s.globali.length} globali mutabili, ${s.rotte.length} rotte API`,
     `- \`dashboard.html\` — **${f.righe} righe**: ${f.blocchi.map((b) => `${b.righe} di \`${b.nome}\``).join(", ")}, ${f.markup} di markup; ${f.funzioni.length} funzioni nello script`,
     `- \`media/*.mjs\` — **${mod.moduli.length} moduli** di codice fuori dal monolite (${mod.test.length} file di test a parte)`,
+    ...(cssEsterno
+      ? [
+          `- \`dashboard.css\` — **${cssEsterno.righe} righe** (${cssEsterno.kb} KB) di foglio di stile: il blocco CSS che prima stava dentro \`dashboard.html\`, servito da \`/dashboard.css\``,
+        ]
+      : []),
     "",
     "## Come si legge",
     "",
@@ -264,6 +278,7 @@ export function genera(radice = RADICE) {
 
   L.push("", "## dashboard.html — i blocchi", "", "| blocco | da riga | a riga | righe |", "|---|---:|---:|---:|");
   for (const b of f.blocchi) L.push(`| \`${b.nome}\` | ${b.da} | ${b.a} | ${b.righe} |`);
+  if (cssEsterno) L.push(`| \`style\` (in \`dashboard.css\`) | 1 | ${cssEsterno.righe} | ${cssEsterno.righe} |`);
   L.push(`| markup | — | — | ${f.markup} |`);
 
   L.push("", `### dashboard.html — funzioni del blocco \`<script>\` (${f.funzioni.length})`, "", "| riga | nome |", "|---:|---|");
@@ -292,6 +307,7 @@ export function genera(radice = RADICE) {
       righeServer: s.righe,
       righeFrontend: f.righe,
       moduli: mod.moduli.length,
+      cssEsterno: cssEsterno ? cssEsterno.righe : 0,
     },
   };
 }
