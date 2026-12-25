@@ -10,26 +10,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { sorgenteFrontend } from "./frontend-sorgente.mjs";
 
 // Radice dell'istanza (non un percorso assoluto): gli stessi test girano sulla principale
 // e sulle istanze dei tester, che vivono in cartelle diverse (allineamento 2026-11-01).
 const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const html = readFileSync(join(RADICE, "dashboard.html"), "utf8");
-
-/**
- * Il primo blocco <script> INLINE del documento (quello senza attributo `src`).
- *
- * Prima si faceva `html.split("<script>")[1]`: funzionava finché il primo `<script>` del file
- * era quello inline. Basta che davanti ne compaia uno con `src` (o che il tag abbia un
- * attributo) e i test leggono il blocco sbagliato — o niente. Qui si cerca il blocco senza
- * `src`, qualunque sia il suo posto e qualunque attributo abbia.
- */
-function scriptInline(documento) {
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-  for (let m; (m = re.exec(documento)); ) if (!/\bsrc\s*=/i.test(m[1])) return m[2];
-  throw new Error("dashboard.html: nessun blocco <script> inline trovato");
-}
-const code = scriptInline(html);
+// Il codice del frontend: prima era un `<script>` inline dentro dashboard.html, dal 25/12/2026
+// sta in dashboard.js (indicato da `<script src>`). `sorgenteFrontend` sa dove guardare, e
+// questo test non deve saperlo: prende `code` (il JavaScript) e `html` (il markup, per gli id).
+const { html, codice: code } = sorgenteFrontend(RADICE);
 
 let pass = 0, fail = 0;
 const ok = (m) => { console.log("  ✔ " + m); pass++; };

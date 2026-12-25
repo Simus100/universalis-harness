@@ -13,11 +13,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { sorgenteFrontend } from "./frontend-sorgente.mjs";
 
 // Radice dell'istanza (non un percorso assoluto): gli stessi test girano sulla principale
 // e sulle istanze dei tester, che vivono in cartelle diverse (allineamento 2026-11-01).
 const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const html = readFileSync(join(RADICE, "dashboard.html"), "utf8");
+// Il JavaScript del frontend: dal 25/12/2026 sta in dashboard.js (prima era inline nell'HTML).
+// `codice` è quello che serve qui: si chiama `html` per non toccare le righe sotto.
+const { codice: html } = sorgenteFrontend(RADICE);
 const estrai = (nome) => {
   const i = html.indexOf(`function ${nome}(`);
   if (i < 0) throw new Error("non trovata: " + nome);

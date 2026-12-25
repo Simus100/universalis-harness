@@ -104,9 +104,9 @@ test("le rotte API nella mappa sono esattamente quelle riconosciute nel sorgente
   differenza(dati.rotte, scritti, "rotte");
 });
 
-test("le funzioni del blocco <script> nella mappa sono quelle di dashboard.html", () => {
+test("le funzioni del JavaScript del frontend nella mappa sono quelle del sorgente", () => {
   const scritti = tabella(
-    `### dashboard.html — funzioni del blocco \`<script>\` (${dati.funzioniFrontend.length})`,
+    `### frontend — funzioni del JavaScript (${dati.funzioniFrontend.length})`,
   ).map((c) => senzaBacktick(c[1]));
   assert.ok(scritti.length > 0, `tabella delle funzioni del frontend non trovata — ${RIGENERA}`);
   differenza(dati.funzioniFrontend, scritti, "funzioni del frontend");
@@ -125,6 +125,15 @@ test("il foglio di stile esterno, se c'è, è dichiarato nella mappa con le righ
   assert.ok(
     documento.includes(`dashboard.css\` — **${dati.cssEsterno} righe**`),
     `la mappa non dichiara dashboard.css con le righe vere — ${RIGENERA}`,
+  );
+});
+
+test("il JavaScript esterno, se c'è, è dichiarato nella mappa con le righe vere", () => {
+  if (!dati.scriptEsterno) return; // ancora inline: niente da controllare
+  assert.ok(existsSync(join(RADICE, "dashboard.js")), "la mappa cita dashboard.js ma il file non c'è");
+  assert.ok(
+    documento.includes(`dashboard.js\` — **${dati.scriptEsterno} righe**`),
+    `la mappa non dichiara dashboard.js con le righe vere — ${RIGENERA}`,
   );
 });
 

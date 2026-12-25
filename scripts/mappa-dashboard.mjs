@@ -133,8 +133,13 @@ function ultimaSezione(sezioni, riga) {
   return trovata;
 }
 
-/** L'analisi di `dashboard.html`: i tre blocchi e le funzioni dello `<script>`. */
-export function analizzaFrontend(html) {
+/**
+ * L'analisi di `dashboard.html`: i blocchi del documento e le funzioni del JavaScript del
+ * frontend. Il codice può stare inline (dentro `<script>`, com'era fino al 25/12/2026) oppure
+ * in un file a parte indicato da `<script src="/dashboard.js">`: nel secondo caso le funzioni si
+ * contano NEL FILE, con le sue righe. `radice` serve a risolvere quel percorso.
+ */
+export function analizzaFrontend(html, radice = RADICE) {
   const righe = html.split("\n");
   const blocchi = [];
   const prendi = (apre, chiude, nome) => {
@@ -148,16 +153,34 @@ export function analizzaFrontend(html) {
   prendi("<style", "</style>", "style");
   prendi("<script", "</script>", "script");
   const funzioni = [];
-  const bloccoScript = blocchi.find((b) => b.nome === "script");
-  if (bloccoScript) {
-    bloccoScript.testo.split("\n").forEach((riga, i) => {
+  const contaFunzioni = (testo, offset) => {
+    testo.split("\n").forEach((riga, i) => {
       const f = riga.match(RE_FUNZIONE) || riga.match(RE_CONST_FN);
-      if (f) funzioni.push({ nome: f[1], riga: bloccoScript.da + i });
+      if (f) funzioni.push({ nome: f[1], riga: offset + i });
     });
+  };
+  const bloccoScript = blocchi.find((b) => b.nome === "script");
+  let scriptEsterno = null;
+  if (bloccoScript) {
+    const src = (bloccoScript.testo.match(/<script[^>]*\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (src) {
+      const file = src.split("?")[0].replace(/^\//, "");
+      const testo = readFileSync(join(radice, file), "utf8");
+      scriptEsterno = { file, righe: testo.split("\n").length, kb: Math.round(Buffer.byteLength(testo) / 1024) };
+      contaFunzioni(testo, 1);
+    } else {
+      contaFunzioni(bloccoScript.testo, bloccoScript.da);
+    }
   }
   const totali = righe.length;
   const inBlocchi = blocchi.reduce((s, b) => s + b.righe, 0);
-  return { blocchi: blocchi.map(({ testo, inizio, fine, ...resto }) => resto), funzioni, righe: totali, markup: totali - inBlocchi };
+  return {
+    blocchi: blocchi.map(({ testo, inizio, fine, ...resto }) => resto),
+    funzioni,
+    righe: totali,
+    markup: totali - inBlocchi,
+    scriptEsterno,
+  };
 }
 
 /** I moduli di `media/` (esclusi i test): il codice già fuori dal monolite. */
@@ -187,7 +210,7 @@ export function genera(radice = RADICE) {
   const serverTesto = readFileSync(join(radice, "dashboard.mjs"), "utf8");
   const htmlTesto = readFileSync(join(radice, "dashboard.html"), "utf8");
   const s = analizzaServer(serverTesto);
-  const f = analizzaFrontend(htmlTesto);
+  const f = analizzaFrontend(htmlTesto, radice);
   const mod = analizzaModuli(radice);
   // Il foglio di stile: dal 25/12/2026 il CSS non è più dentro dashboard.html ma in
   // dashboard.css (servito da /dashboard.css). Se c'è, la mappa lo dichiara.
@@ -216,6 +239,11 @@ export function genera(radice = RADICE) {
     ...(cssEsterno
       ? [
           `- \`dashboard.css\` — **${cssEsterno.righe} righe** (${cssEsterno.kb} KB) di foglio di stile: il blocco CSS che prima stava dentro \`dashboard.html\`, servito da \`/dashboard.css\``,
+    ...(f.scriptEsterno
+      ? [
+          `- \`${f.scriptEsterno.file}\` — **${f.scriptEsterno.righe} righe** (${f.scriptEsterno.kb} KB) di JavaScript del frontend: il blocco che prima stava dentro \`dashboard.html\`, servito da \`/${f.scriptEsterno.file}\``,
+        ]
+      : []),
         ]
       : []),
     "",
@@ -277,11 +305,15 @@ export function genera(radice = RADICE) {
   for (const r of [...s.rotte].sort((a, b) => a.riga - b.riga)) L.push(`| ${r.riga} | \`${r.percorso}\` |`);
 
   L.push("", "## dashboard.html — i blocchi", "", "| blocco | da riga | a riga | righe |", "|---|---:|---:|---:|");
-  for (const b of f.blocchi) L.push(`| \`${b.nome}\` | ${b.da} | ${b.a} | ${b.righe} |`);
+  for (const b of f.blocchi) {
+    if (b.nome === "script" && f.scriptEsterno) continue; // la riga vera è quella del file, sotto
+    L.push(`| \`${b.nome}\` | ${b.da} | ${b.a} | ${b.righe} |`);
+  }
+  if (f.scriptEsterno) L.push(`| \`script\` (in \`${f.scriptEsterno.file}\`) | 1 | ${f.scriptEsterno.righe} | ${f.scriptEsterno.righe} |`);
   if (cssEsterno) L.push(`| \`style\` (in \`dashboard.css\`) | 1 | ${cssEsterno.righe} | ${cssEsterno.righe} |`);
   L.push(`| markup | — | — | ${f.markup} |`);
 
-  L.push("", `### dashboard.html — funzioni del blocco \`<script>\` (${f.funzioni.length})`, "", "| riga | nome |", "|---:|---|");
+  L.push("", `### frontend — funzioni del JavaScript (${f.funzioni.length})`, "", "| riga | nome |", "|---:|---|");
   for (const x of f.funzioni) L.push(`| ${x.riga} | \`${x.nome}\` |`);
 
   L.push("", `## media/*.mjs — i moduli già fuori dal monolite (${mod.moduli.length})`, "", "| file | righe |", "|---|---:|");
@@ -308,6 +340,7 @@ export function genera(radice = RADICE) {
       righeFrontend: f.righe,
       moduli: mod.moduli.length,
       cssEsterno: cssEsterno ? cssEsterno.righe : 0,
+      scriptEsterno: f.scriptEsterno ? f.scriptEsterno.righe : 0,
     },
   };
 }

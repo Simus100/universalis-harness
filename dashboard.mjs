@@ -5483,6 +5483,19 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Il JavaScript del frontend: era lo <script> inline di 11.553 righe dentro dashboard.html,
+    // spostato in un file a parte il 25/12/2026 (stessa rotta mirata a UN file, stessa
+    // protezione: si scarica solo da dentro la sessione, non va in cache). La pagina lo chiede
+    // con `<script src="/dashboard.js">` DOPO il markup: senza `defer`, come prima, il DOM è
+    // già pronto quando lo script parte.
+    if (req.method === "GET" && url.pathname === "/dashboard.js") {
+      return sendFile(res, join(__dirname, "dashboard.js"), {
+        mime: "text/javascript; charset=utf-8",
+        noStore: true,
+        headers: { "X-Content-Type-Options": "nosniff" },
+      });
+    }
+
     // Sanitizzatore SVG: è un modulo del CODICE (media/svg-sanitize.mjs), servito al browser
     // dalla stessa origine perché l'anteprima in chat usi esattamente lo stesso codice del
     // server. Rotta mirata a un solo file: non si apre una cartella intera alla pubblicazione.

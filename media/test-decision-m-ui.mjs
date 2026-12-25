@@ -9,9 +9,10 @@
  *
  * Uso:  node media/test-decision-m-ui.mjs
  */
-import { readFileSync } from "node:fs";
+import { sorgenteFrontend } from "./frontend-sorgente.mjs";
 
-const html = readFileSync(new URL("../dashboard.html", import.meta.url), "utf8");
+// Il JavaScript del frontend: dal 25/12/2026 sta in dashboard.js (prima era inline nell'HTML).
+const { codice: html } = sorgenteFrontend();
 
 /** Estrae una funzione dichiarata con `function nome(...) { ... }` contando le graffe. */
 function extract(name) {

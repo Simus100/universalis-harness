@@ -1,27 +1,32 @@
-/** Verifica la sintassi di tutto il JavaScript incorporato in dashboard.html. */
+/**
+ * Verifica la sintassi del JavaScript del frontend della dashboard.
+ *
+ * Dal 25/12/2026 quel codice non sta più dentro dashboard.html ma in `dashboard.js` (indicato da
+ * `<script src="/dashboard.js">`); prima era un blocco inline. `sorgenteFrontend` sa dove
+ * guardare, quindi questo controllo vale in entrambi i casi.
+ *
+ * Uso: node media/check-html-js.mjs
+ */
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
+import { sorgenteFrontend } from "./frontend-sorgente.mjs";
 
-const html = fs.readFileSync("/root/pi-harness/dashboard.html", "utf8");
-const blocks = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
-if (!blocks.length) {
-  console.error("✘ nessun blocco <script> trovato");
+const { codice, file, inline } = sorgenteFrontend();
+if (!codice.trim()) {
+  console.error(`✘ nessun JavaScript di frontend trovato (${file})`);
   process.exit(1);
 }
+const tmp = "/tmp/dash-frontend-check.js";
+fs.writeFileSync(tmp, codice);
 let fail = 0;
-blocks.forEach((b, i) => {
-  const code = b[1];
-  const tmp = `/tmp/dash-script-${i}.js`;
-  fs.writeFileSync(tmp, code);
-  try {
-    execFileSync(process.execPath, ["--check", tmp], { stdio: "pipe" });
-    console.log(`  ✔ blocco <script> #${i + 1}: ${code.length} caratteri, sintassi OK`);
-  } catch (e) {
-    fail++;
-    console.error(`  ✘ blocco <script> #${i + 1}: ERRORE di sintassi`);
-    console.error(String(e.stderr || e.message).split("\n").slice(0, 6).join("\n"));
-  }
-  fs.unlinkSync(tmp);
-});
-console.log(`\nrisultato: ${blocks.length - fail}/${blocks.length} blocchi validi`);
+try {
+  execFileSync(process.execPath, ["--check", tmp], { stdio: "pipe" });
+  console.log(`  ✔ ${file}${inline ? " (blocco inline)" : ""}: ${codice.length} caratteri, sintassi OK`);
+} catch (e) {
+  fail++;
+  console.error(`  ✘ ${file}: ERRORE di sintassi`);
+  console.error(String(e.stderr || e.message).split("\n").slice(0, 6).join("\n"));
+}
+fs.unlinkSync(tmp);
+console.log(`\nrisultato: ${fail ? 0 : 1}/1 sorgenti validi`);
 process.exit(fail ? 1 : 0);

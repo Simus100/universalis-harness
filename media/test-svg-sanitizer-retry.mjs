@@ -17,19 +17,21 @@ import fs from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { sorgenteFrontend } from "./frontend-sorgente.mjs";
 
 // Radice dell'istanza (non un percorso assoluto): lo stesso test gira sulla principale e
 // sulle istanze dei tester, che vivono in cartelle diverse (allineamento 2026-11-01).
 const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const HTML = join(RADICE, "dashboard.html");
-const html = fs.readFileSync(HTML, "utf8");
+// Il codice del frontend: dal 25/12/2026 sta in dashboard.js (prima inline nel `<script>` di
+// dashboard.html). `sorgenteFrontend` restituisce il testo giusto senza sapere dove sta.
+const { codice: html, file: FILE_FRONTEND } = sorgenteFrontend(RADICE);
 
 /* --- estrazione del blocco vero dal file (fallisce se il codice cambia forma) --- */
 const inizio = html.indexOf("/* ---- caricamento pigro del sanitizzatore");
 const fineMark = 'window.addEventListener("online", () => {';
 const fine = html.indexOf(fineMark);
 if (inizio < 0 || fine < 0) {
-  console.error("✘ blocco del caricamento del sanitizzatore non trovato in dashboard.html");
+  console.error("✘ blocco del caricamento del sanitizzatore non trovato nel JavaScript del frontend");
   process.exit(1);
 }
 const chiusura = html.indexOf("});", html.indexOf("svgSanitizerPromise = null;", fine)) + 3;

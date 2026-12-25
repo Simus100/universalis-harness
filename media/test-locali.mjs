@@ -137,6 +137,24 @@ function controlloCollegamento() {
     nome: "dashboard.html non ha più il <style> inline",
     ok: !/<style[\s>]/.test(htmlSorgente),
   });
+
+  // Il JavaScript del frontend: stesso controllo a tre pezzi (file, HTML, server) fatto per il
+  // foglio di stile. Se la pagina chiede /dashboard.js e il server non lo serve, la dashboard si
+  // apre muta: nessun pulsante funziona e nessun test unitario se ne accorge.
+  esiti.push({ nome: "dashboard.js esiste (JavaScript del frontend fuori dall'HTML)", ok: existsSync(join(RADICE, "dashboard.js")) });
+  esiti.push({
+    nome: "dashboard.html chiede /dashboard.js",
+    ok: /<script[^>]+src="\/dashboard\.js"/.test(htmlSorgente),
+    nota: "senza <script src> la pagina si apre muta",
+  });
+  esiti.push({
+    nome: "dashboard.mjs serve /dashboard.js",
+    ok: /url\.pathname === "\/dashboard\.js"/.test(s) && /join\(__dirname, "dashboard\.js"\)/.test(s),
+  });
+  esiti.push({
+    nome: "dashboard.html non ha più lo <script> inline",
+    ok: !/<script\s*>/.test(htmlSorgente) && !/<script[^>]*>[\s\S]{200,}<\/script>/.test(htmlSorgente),
+  });
   return esiti;
 }
 
