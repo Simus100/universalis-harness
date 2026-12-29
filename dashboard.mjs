@@ -5770,10 +5770,16 @@ const server = http.createServer(async (req, res) => {
       }
       // Heartbeat: tiene viva la catena (proxy/NAT) e dà al watchdog del client un battito da
       // confrontare col silenzio. Si spegne quando il client va via.
+      // NB: dev'essere un EVENTO vero (`event: heartbeat`), non un commento SSE (`: ka`):
+      // i commenti il browser li scarta senza dirlo al JavaScript, quindi `lastEventAt` del
+      // client non si aggiornava mai e il watchdog, credendo morto lo stream, ricreava la
+      // connessione ogni ~50 s durante ogni attesa senza eventi (modello lento, tool lungo).
+      // Visto nei log di Caddy come "aborting with incomplete response" a cadenza fissa.
+      // Non passa da sseReplay: un battito non va rigiocato a chi si ricollega.
       const battito = setInterval(() => {
         if (res.writableEnded || res.destroyed) { clearInterval(battito); return; }
         try {
-          res.write(": ka\n\n");
+          res.write("event: heartbeat\ndata: {}\n\n");
         } catch {
           clearInterval(battito);
         }
@@ -6336,6 +6342,13 @@ const server = http.createServer(async (req, res) => {
     // ---------------- interruzione (stop) ----------------
     if (req.method === "POST" && url.pathname === "/api/abort") {
       if (!session.isStreaming) return json(res, 200, { ok: true, streaming: false });
+      // Traccia: senza questa riga un turno "aborted" (Request was aborted) non dice chi
+      // l'ha fermato — il pulsante ⏹ della chat, lo stop della vista live, o altro.
+      console.log(
+        `[dashboard] /api/abort: turno interrotto su richiesta — da ${
+          req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?"
+        } · ua: ${String(req.headers["user-agent"] || "").slice(0, 70)}`,
+      );
       try {
         session.abortRetry?.();
         session.abortBash?.();

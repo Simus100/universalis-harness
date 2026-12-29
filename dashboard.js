@@ -2665,9 +2665,12 @@ function setConnState(lost) {
  * Le due difese:
  *   1. `streamLost` — segna una caduta vera (errore di trasporto) e obbliga al riallineamento
  *      dalla verità del server, invece di fidarsi dei delta che sono andati persi.
- *   2. watchdog di inattività — il server manda un battito (`: ka`) ogni 20 s: se il silenzio
- *      supera SSE_SILENCE_MS mentre un turno è in corso (o dopo una caduta), si chiede lo
- *      stato via HTTP e, se il turno è ancora vivo, si ricrea la connessione.
+ *   2. watchdog di inattività — il server manda un EVENTO `heartbeat` ogni 20 s (prima era
+ *      un commento SSE `: ka`, che il browser scarta senza avvisare: `lastEventAt` restava
+ *      fermo e il watchdog ricreava la connessione ogni ~50 s a ogni attesa silenziosa):
+ *      se il silenzio supera SSE_SILENCE_MS mentre un turno è in corso (o dopo una caduta),
+ *      si chiede lo stato via HTTP e, se il turno è ancora vivo, si ricrea la connessione.
+ *      Il listener sotto registra il battito: aggiorna `lastEventAt` e non tocca il DOM.
  * I listener sono registrati una volta in `esHandlers` e riapplicati a ogni nuova connessione.
  * ---------------------------------------------------------------------------------------- */
 let es = null;
@@ -2836,6 +2839,11 @@ function reloadMessages() {
   })();
   return loadingPromise;
 }
+
+// Il battito del server (evento vero, non commento SSE): serve SOLO a dire «lo stream è
+// vivo»; `esOn` aggiorna `lastEventAt`, quindi il watchdog non confonde un'attesa lunga
+// (modello che non risponde ancora, tool silenzioso) con un canale morto.
+esOn("heartbeat", () => {});
 
 esOn("state", (e) => {
   const st = JSON.parse(e.data);
