@@ -1,0 +1,24 @@
+[Unit]
+Description=Harness — controllo che tutti i servizi siano ripartiti dopo il riavvio della macchina
+Documentation=file:///root/pi-harness/scripts/boot-check.sh
+# Dopo multi-user.target: a quel punto i servizi sono stati avviati, ma molti (dashboard, jupyter,
+# Docker e i suoi contenitori) hanno bisogno di qualche decina di secondi per aprire la porta.
+# Lo script sa aspettare da solo (tetto 180 s); il sonno iniziale evita solo di misurare troppo presto.
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/pi-harness
+User=root
+Nice=10
+# Lascia il tempo a Docker, Caddy e alle sei istanze node di aprire le porte.
+ExecStartPre=/bin/sleep 45
+ExecStart=/bin/bash /root/pi-harness/scripts/boot-check.sh 180
+# Tetto complessivo: 45 s di sonno + 180 s di attesa + margine per i controlli.
+TimeoutStartSec=420
+# L'esito va in media/boot-check-<data>.md e nel journal (journalctl -u pi-boot-check).
+# Exit 1 (qualcosa giù) NON è mascherato: deve restare visibile in `systemctl --failed`.
+
+[Install]
+WantedBy=multi-user.target
