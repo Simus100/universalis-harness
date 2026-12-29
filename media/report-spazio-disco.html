@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dove va lo spazio del disco</title>
+<style>
+  :root{
+    --inchiostro:#0f172a; --tenue:#475569; --ancora:#94a3b8; --fondo:#f8fafc; --scheda:#ffffff; --linea:#e2e8f0;
+    --backup:#7c5cbf; --modelli:#c2680a; --cache:#c99a06; --container:#0d9488; --log:#b91c1c;
+    --dati:#1d4ed8; --tool:#0284c7; --sistema:#94a3b8; --altro:#a8a29e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fondo);color:var(--inchiostro);
+    font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .foglio{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  .occhiello{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue);margin:0 0 10px}
+  h1{font-size:clamp(24px,3.1vw,36px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;max-width:24ch}
+  .sommario{font-size:17px;color:var(--tenue);max-width:74ch;margin:0 0 28px}
+  h2{font-size:20px;letter-spacing:-.01em;margin:0 0 4px}
+  h3{font-size:15px;margin:0 0 8px}
+  .sezione{margin:44px 0 0}
+  .guida{color:var(--tenue);font-size:14px;margin:0 0 16px;max-width:80ch}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin:0 0 18px}
+  .kpi div{background:var(--scheda);border:1px solid var(--linea);border-radius:10px;padding:14px 16px}
+  .kpi b{display:block;font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi span{font-size:13px;color:var(--tenue)}
+  .disco{height:14px;border-radius:7px;background:#e2e8f0;overflow:hidden;display:flex}
+  .disco i{display:block;height:100%}
+  .disco i.usato{background:var(--dati);width:21.5%}
+  .disco i.libero{background:#e2e8f0}
+  .scala{display:flex;justify-content:space-between;font-size:12.5px;color:var(--tenue);margin-top:6px}
+  .scheda{background:var(--scheda);border:1px solid var(--linea);border-radius:12px;padding:18px}
+  .mappa{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+  @media (max-width:900px){.mappa{grid-template-columns:1fr}}
+  #tm{position:relative;width:100%;min-height:380px}
+  #tm svg{display:block;width:100%;border-radius:8px;overflow:hidden;background:#fff;cursor:default}
+  .barre-tm{cursor:pointer}
+  #dettaglio{font-size:14px}
+  #dettaglio .nome{font-weight:650;font-size:15.5px;line-height:1.3;margin:0 0 2px}
+  #dettaglio .perc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--tenue);
+    word-break:break-all;margin:0 0 12px}
+  #dettaglio dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px}
+  #dettaglio dt{color:var(--tenue);font-size:13px}
+  #dettaglio dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+  #dettaglio p.nota{margin:0;color:var(--tenue);font-size:13px}
+  .briciola{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--tenue);margin:0 0 10px;flex-wrap:wrap}
+  .briciola button{font:inherit;background:none;border:1px solid var(--linea);border-radius:999px;padding:2px 10px;
+    color:var(--inchiostro);cursor:pointer}
+  .briciola button:hover{background:#eef2f7}
+  .legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:13px;color:var(--tenue)}
+  .legenda span{display:flex;align-items:center;gap:6px}
+  .legenda i{width:11px;height:11px;border-radius:3px;display:block;flex:none}
+  .classifica{background:var(--scheda);border:1px solid var(--linea);border-radius:12px;padding:18px 20px}
+  .riga{display:grid;grid-template-columns:minmax(150px,1fr) 3fr 84px;gap:14px;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9}
+  .riga:last-child{border-bottom:0}
+  .riga .et{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .riga .ba{height:16px;border-radius:4px;background:#f1f5f9;position:relative}
+  .riga .ba i{position:absolute;inset:0 auto 0 0;border-radius:4px}
+  .riga .nu{font-variant-numeric:tabular-nums;font-size:14px;text-align:right;font-weight:600}
+  .filtri{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  input[type=search]{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--linea);border-radius:8px;min-width:240px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--linea)}
+  th{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--tenue);cursor:pointer;user-select:none;white-space:nowrap}
+  th:hover{color:var(--inchiostro)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:#f1f5f9}
+  td.perc{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--tenue)}
+  .punto{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
+  .liberabile{background:var(--scheda);border:1px solid var(--linea);border-radius:12px;padding:6px 20px}
+  .liberabile .riga{grid-template-columns:minmax(190px,1.1fr) 2fr 84px}
+  .liberabile code{font-size:12.5px;background:#f1f5f9;padding:2px 6px;border-radius:5px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .avviso{font-size:13.5px;color:var(--tenue);border-left:3px solid var(--cache);padding:2px 0 2px 12px;margin:14px 0 0}
+  .piè{font-size:12.5px;color:var(--tenue);margin-top:36px;line-height:1.6}
+  .piè code{font-family:ui-monospace,Menlo,monospace}
+  #tip{position:fixed;pointer-events:none;background:#0f172a;color:#fff;font-size:12.5px;line-height:1.35;
+    padding:7px 10px;border-radius:7px;opacity:0;transition:opacity .08s;z-index:9;max-width:280px}
+  #tip b{font-weight:600}
+  .totale{display:flex;justify-content:space-between;padding:10px 0 4px;font-size:14px;font-weight:650}
+</style>
+</head>
+<body>
+<div class="foglio">
+
+  <p class="occhiello">Report · spazio su disco · <span id="data"></span></p>
+  <h1>I dati dell'harness pesano 0,9 GB su 42: il resto sono container, ambienti e copie di backup</h1>
+  <p class="sommario">Il disco è usato per un quinto (41,5 GB su 193). La parte che l'harness genera — media, sessioni, memoria — sta sotto il giga. A riempire il disco sono immagini Docker, ambienti di sviluppo (<em>linuxbrew</em>, venv, browser headless), pesi dei modelli e copie giornaliere di tutto.</p>
+
+  <div class="kpi" id="kpi"></div>
+  <div class="disco"><i class="usato"></i></div>
+  <div class="scala"><span>0</span><span id="scala-usato">41,5 GB usati · 22%</span><span>193 GB</span></div>
+
+  <section class="sezione">
+    <h2>Dove sta lo spazio, in proporzione</h2>
+    <p class="guida">Ogni rettangolo è una voce: l'<strong>area</strong> è lo spazio occupato. Il <strong>colore</strong> dice la famiglia (legenda sotto). Passa il mouse per il valore, <strong>clicca</strong> un rettangolo per aprirlo e leggerne i dettagli; nei rettangoli grandi <strong>doppio clic</strong> per restringere il campo.</p>
+    <div class="mappa">
+      <div>
+        <div class="briciola" id="briciola"></div>
+        <div id="tm"></div>
+        <div class="legenda" id="legenda"></div>
+      </div>
+      <aside class="scheda" id="dettaglio">
+        <p class="nome">Scegli una voce</p>
+        <p class="perc">clicca un rettangolo della mappa</p>
+        <p class="nota">Qui compare il dettaglio: quanti GB, che percentuale del disco, a che famiglia appartiene e cosa contiene.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="sezione">
+    <h2>Le 14 voci più pesanti</h2>
+    <p class="guida">Ingrandimento della stessa informazione: barre da zero, ordinate per dimensione. Le cifre sono GB (1 GB = 1024 MB).</p>
+    <div class="classifica" id="classifica"></div>
+  </section>
+
+  <section class="sezione">
+    <h2>Si può liberare senza danni: circa 6,2 GB</h2>
+    <p class="guida">Roba che si rigenera da sé o che non serve più. <strong>Non ho cancellato niente</strong>: sono proposte, pronte da decidere.</p>
+    <div class="liberabile" id="liberabile"></div>
+    <p class="avviso">Le stime vengono dai comandi stessi: <code>journalctl --disk-usage</code> e <code>docker system df</code>. La pulizia Docker cancellerebbe anche immagini non usate: va decisa a parte.</p>
+  </section>
+
+  <section class="sezione">
+    <h2>Tutte le voci, una per riga</h2>
+    <p class="guida">Cerca per nome o per percorso; clicca le intestazioni per riordinare.</p>
+    <div class="filtri">
+      <input type="search" id="cerca" placeholder="cerca: «docker», «backup», «cache»…" aria-label="filtra la tabella">
+      <span class="guida" id="conteggio" style="margin:0"></span>
+    </div>
+    <div class="scheda" style="overflow-x:auto">
+      <table id="tabella">
+        <thead><tr>
+          <th data-k="nome">Voce</th>
+          <th data-k="gruppo">Gruppo</th>
+          <th data-k="percorso">Percorso</th>
+          <th data-k="famiglia">Famiglia</th>
+          <th data-k="gib" class="num">GB</th>
+          <th data-k="gib" class="num" title="percentuale sullo spazio usato">%</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="piè" id="piè"></p>
+
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+const D = {"albero": {"nome": "disco usato", "perc": "/", "famiglia": "totale", "kb": 43539508, "gib": 41.52, "figli": [{"nome": "/root", "perc": "/root", "famiglia": "gruppo", "kb": 14730652, "gib": 14.05, "figli": [{"nome": "backup (automatici + manuali)", "perc": "/root/pi-harness/backups", "famiglia": "backup", "gib": 4.83, "kb": 5066724}, {"nome": "rizzo-flow · modello Decision_M", "perc": "/root/rizzo-flow", "famiglia": "modelli", "gib": 4.21, "kb": 4410320}, {"nome": "cache HuggingFace (modelli)", "perc": "/root/.cache/huggingface", "famiglia": "cache", "gib": 1.36, "kb": 1426140}, {"nome": "cache npm (root)", "perc": "/root/.npm", "famiglia": "cache", "gib": 0.91, "kb": 953484}, {"nome": "cache pip", "perc": "/root/.cache/pip", "famiglia": "cache", "gib": 0.56, "kb": 590916}, {"nome": "ripristino-test", "perc": "/root/ripristino-test", "famiglia": "altro", "gib": 0.39, "kb": 410552}, {"nome": "profili browser headless", "perc": "/root/.agent-browser", "famiglia": "tool", "gib": 0.38, "kb": 401624}, {"nome": "cache hyperframes", "perc": "/root/.cache/hyperframes", "famiglia": "cache", "gib": 0.26, "kb": 270608}, {"nome": "sessioni dell'agente", "perc": "/root/pi-harness/sessions", "famiglia": "dati", "gib": 0.23, "kb": 237460}, {"nome": "media/nexus-promo", "perc": "/root/pi-harness/media/nexus-promo", "famiglia": "dati", "gib": 0.17, "kb": 179076}, {"nome": "altro in media/", "perc": "/root/pi-harness/media", "famiglia": "dati", "gib": 0.14, "kb": 144348}, {"nome": "~/.pi", "perc": "/root/.pi", "famiglia": "tool", "gib": 0.09, "kb": 98448}, {"nome": "pi-harness/.git", "perc": "/root/pi-harness/.git", "famiglia": "dati", "gib": 0.07, "kb": 74072}, {"nome": "media/demo-harness", "perc": "/root/pi-harness/media/demo-harness", "famiglia": "dati", "gib": 0.07, "kb": 70580}, {"nome": "~/.openclaw", "perc": "/root/.openclaw", "famiglia": "tool", "gib": 0.06, "kb": 60436}, {"nome": "media/.lib", "perc": "/root/pi-harness/media/.lib", "famiglia": "dati", "gib": 0.05, "kb": 54524}, {"nome": "~/updates", "perc": "/root/updates", "famiglia": "altro", "gib": 0.05, "kb": 47772}, {"nome": "~/.local", "perc": "/root/.local", "famiglia": "altro", "gib": 0.05, "kb": 47340}, {"nome": "media/nexus-social", "perc": "/root/pi-harness/media/nexus-social", "famiglia": "dati", "gib": 0.03, "kb": 35920}, {"nome": "media/memoria (indice, grafo)", "perc": "/root/pi-harness/media/memoria", "famiglia": "dati", "gib": 0.03, "kb": 34780}, {"nome": "media/uploads", "perc": "/root/pi-harness/media/uploads", "famiglia": "dati", "gib": 0.03, "kb": 29264}, {"nome": "altre cache in ~/.cache", "perc": "/root/.cache", "famiglia": "cache", "gib": 0.02, "kb": 17660}, {"nome": "pi-harness/videos", "perc": "/root/pi-harness/videos", "famiglia": "dati", "gib": 0.01, "kb": 13688}, {"nome": "media/tts", "perc": "/root/pi-harness/media/tts", "famiglia": "dati", "gib": 0.01, "kb": 12224}, {"nome": "media/promo-harness", "perc": "/root/pi-harness/media/promo-harness", "famiglia": "dati", "gib": 0.01, "kb": 10916}, {"nome": "pi-harness/skills", "perc": "/root/pi-harness/skills", "famiglia": "dati", "gib": 0.01, "kb": 9680}, {"nome": "pi-harness/node_modules", "perc": "/root/pi-harness/node_modules", "famiglia": "dati", "gib": 0.0, "kb": 4164}]}, {"nome": "/var", "perc": "/var", "famiglia": "gruppo", "kb": 11693304, "gib": 11.15, "figli": [{"nome": "containerd (immagini container)", "perc": "/var/lib/containerd", "famiglia": "container", "gib": 6.12, "kb": 6415632}, {"nome": "journal systemd", "perc": "/var/log/journal", "famiglia": "log", "gib": 2.01, "kb": 2103272}, {"nome": "docker (volume, stato)", "perc": "/var/lib/docker", "famiglia": "container", "gib": 1.51, "kb": 1585512}, {"nome": "dati istanza tester_07", "perc": "/var/lib/tester07", "famiglia": "sistema", "gib": 0.44, "kb": 461368}, {"nome": "altri log", "perc": "/var/log", "famiglia": "log", "gib": 0.34, "kb": 360772}, {"nome": "altro in /var/lib (apt, dpkg)", "perc": "/var/lib", "famiglia": "sistema", "gib": 0.28, "kb": 293768}, {"nome": "cache apt", "perc": "/var/cache", "famiglia": "cache", "gib": 0.21, "kb": 223796}, {"nome": "dati istanza tester_08", "perc": "/var/lib/tester08", "famiglia": "sistema", "gib": 0.14, "kb": 151828}, {"nome": "dati istanza tester_01", "perc": "/var/lib/tester01", "famiglia": "sistema", "gib": 0.09, "kb": 93916}]}, {"nome": "/home", "perc": "/home", "famiglia": "gruppo", "kb": 5835024, "gib": 5.56, "figli": [{"nome": "linuxbrew (node, tool CLI)", "perc": "/home/linuxbrew", "famiglia": "tool", "gib": 2.88, "kb": 3015312}, {"nome": "~admin/.cache", "perc": "/home/admin/.cache", "famiglia": "cache", "gib": 0.76, "kb": 792692}, {"nome": "pi-browser · profilo Chrome headless", "perc": "/home/pi-browser", "famiglia": "tool", "gib": 0.63, "kb": 656520}, {"nome": "~admin/.npm-global (openclaw)", "perc": "/home/admin/.npm-global", "famiglia": "tool", "gib": 0.53, "kb": 557828}, {"nome": "~admin/.openclaw", "perc": "/home/admin/.openclaw", "famiglia": "tool", "gib": 0.39, "kb": 407116}, {"nome": "cache npm (admin)", "perc": "/home/admin/.npm", "famiglia": "cache", "gib": 0.38, "kb": 400160}, {"nome": "altro in ~admin", "perc": "/home/admin", "famiglia": "altro", "gib": 0.0, "kb": 4928}]}, {"nome": "sistema: /usr, /boot, /tmp, /etc", "perc": "sistema", "famiglia": "gruppo", "kb": 5782552, "gib": 5.51, "figli": [{"nome": "/usr (sistema operativo)", "perc": "/usr", "famiglia": "sistema", "gib": 5.29, "kb": 5545188}, {"nome": "/boot", "perc": "/boot", "famiglia": "sistema", "gib": 0.11, "kb": 119588}, {"nome": "/tmp", "perc": "/tmp", "famiglia": "sistema", "gib": 0.1, "kb": 105280}, {"nome": "/etc", "perc": "/etc", "famiglia": "sistema", "gib": 0.01, "kb": 12496}]}, {"nome": "/opt", "perc": "/opt", "famiglia": "gruppo", "kb": 5617456, "gib": 5.36, "figli": [{"nome": "rea-tools", "perc": "/opt/rea-tools", "famiglia": "tool", "gib": 1.91, "kb": 2007120}, {"nome": "hyperframes-models", "perc": "/opt/hyperframes-models", "famiglia": "modelli", "gib": 1.04, "kb": 1087316}, {"nome": "timestral-venv", "perc": "/opt/timestral-venv", "famiglia": "tool", "gib": 0.98, "kb": 1026180}, {"nome": "piper (voce TTS)", "perc": "/opt/piper", "famiglia": "tool", "gib": 0.53, "kb": 560024}, {"nome": "jupyter venv", "perc": "/opt/jupyter", "famiglia": "tool", "gib": 0.48, "kb": 501376}, {"nome": "Chrome headless (hyperframes)", "perc": "/opt/hyperframes-chrome", "famiglia": "tool", "gib": 0.25, "kb": 266920}, {"nome": "cpa (gateway)", "perc": "/opt/cpa", "famiglia": "tool", "gib": 0.09, "kb": 93116}, {"nome": "altro in /opt", "perc": "/opt", "famiglia": "altro", "gib": 0.07, "kb": 75404}]}]}, "df": {"totale_gb": 192.7, "usato_gb": 41.5, "libero_gb": 151.1, "perc": 22}, "quando": "29/12/2026 alle 17:42", "docker": ["{\"Active\":\"6\",\"Reclaimable\":\"1.367GB (24%)\",\"Size\":\"5.691GB\",\"TotalCount\":\"9\",\"Type\":\"Images\"}", "{\"Active\":\"6\",\"Reclaimable\":\"12.29kB (0%)\",\"Size\":\"50.44MB\",\"TotalCount\":\"7\",\"Type\":\"Containers\"}", "{\"Active\":\"7\",\"Reclaimable\":\"0B (0%)\",\"Size\":\"1.539GB\",\"TotalCount\":\"7\",\"Type\":\"Local Volumes\"}", "{\"Active\":\"0\",\"Reclaimable\":\"12.29kB\",\"Size\":\"1.04GB\",\"TotalCount\":\"17\",\"Type\":\"Build Cache\"}"], "journal_gb": 2.0};
+
+const FAM = {
+  backup:    {c:'#7c5cbf', n:'backup'},
+  modelli:   {c:'#c2680a', n:'modelli e pesi AI'},
+  cache:     {c:'#c99a06', n:'cache riscaricabile'},
+  container: {c:'#0d9488', n:'container e immagini'},
+  log:       {c:'#b91c1c', n:'log e journal'},
+  dati:      {c:'#1d4ed8', n:'dati dell\'harness'},
+  tool:      {c:'#0284c7', n:'ambienti e strumenti'},
+  sistema:   {c:'#94a3b8', n:'sistema e istanze'},
+  altro:     {c:'#a8a29e', n:'altro'},
+  gruppo:    {c:'#334155', n:'cartella di primo livello'},
+  totale:    {c:'#334155', n:'disco'}
+};
+const NOTE = {
+  '/root/pi-harness/backups':'Copie giornaliere complete (tar.gz di media/ + sessions/) fatte dal timer pi-backup alle 04:19. Ora si tiene 5 giorni: ~2,8 GB invece di 8,1.',
+  '/root/rizzo-flow':'Pesi del decisore locale Decision_M (Rizzo Flow): si caricano in RAM quando l\'interruttore «rizzo» è acceso.',
+  '/root/.cache/huggingface':'Modelli scaricati da HuggingFace: riscaricabili, ma servono rete e download.',
+  '/root/pi-harness/sessions':'Conversazioni dell\'agente, una cartella per sessione: la memoria a lungo termine.',
+  '/root/pi-harness/media/memoria':'Indice, grafo e wiki della memoria: dati che l\'harness scrive da sé.',
+  '/var/lib/containerd':'Immagini e layer dei container Docker (n8n, SearXNG, postgres, sandbox).',
+  '/var/lib/docker':'Volumi e stato dei container Docker.',
+  '/var/log/journal':'Journal di systemd. Si può comprimere a 200 MB con journalctl --vacuum-size.',
+  '/home/linuxbrew':'Homebrew su Linux: node e gli strumenti da riga di comando che i servizi usano.',
+  '/home/pi-browser':'Profilo Chrome headless del tool browser (cache e temp).',
+  '/opt/rea-tools':'Strumenti di reverse engineering (rea-cli, decompilatori).',
+  '/opt/hyperframes-models':'Pesi dei modelli per il rendering HyperFrames.',
+  '/opt/timestral-venv':'Venv Python con il modello di previsione Timestral.',
+  '/opt/piper':'Modello di voce Piper (sintesi vocale locale).',
+  '/opt/jupyter':'Ambiente JupyterLab servito su :8899.',
+  '/opt/hyperframes-chrome':'Chrome headless usato da HyperFrames per il rendering.',
+  '/usr':"Sistema operativo: pacchetti, librerie, binari. Non si tocca.",
+  '/root/.npm':'Cache di npm (root): si ricrea al prossimo npm install.',
+  '/root/.cache/pip':'Cache di pip: si ricrea al prossimo pip install.',
+  '/root/ripristino-test':'Copia usata per provare un ripristino: da decidere se serve ancora.',
+  '/root/pi-harness/media':'Media dell\'harness: promo, demo, reel, brand kit, TTS.',
+  '/root/pi-harness/media/nexus-promo':'Video e materiali per le promo di Altair Nexus.',
+  '/root/pi-harness/media/demo-harness':'Materiale di riferimento del demo harness.',
+  '/root/pi-harness/media/.lib':'Libreria di asset condivisi (immagini, loghi, sfondi).',
+  '/root/pi-harness/.git':'Storia del repository: si pubblica su GitHub a fine lavoro.'
+};
+
+/* ---------- funzioni comuni ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n1 = (x) => (Math.round(x * 10) / 10).toLocaleString('it-IT', {minimumFractionDigits:1, maximumFractionDigits:1});
+const USATO = D.df.usato_gb;
+
+/* tutte le foglie con il gruppo di appartenenza */
+const FOGLIE = [];
+D.albero.figli.forEach((g) => {
+  (g.figli || []).forEach((f) => {
+    FOGLIE.push({nome:f.nome, percorso:f.perc, famiglia:f.famiglia, gib:f.gib,
+                 gruppo:g.nome, quota: (f.gib / USATO) * 100});
+  });
+});
+FOGLIE.sort((a,b) => b.gib - a.gib);
+
+/* ---------- KPI ---------- */
+document.getElementById('data').textContent = D.quando;
+document.getElementById('scala-usato').textContent =
+  `${n1(D.df.usato_gb)} GB usati · ${D.df.perc}%`;
+document.getElementById('kpi').innerHTML = `
+  <div><b>${n1(D.df.usato_gb)} GB</b><span>occupati su ${n1(D.df.totale_gb)} GB (${D.df.perc}%)</span></div>
+  <div><b>${n1(D.df.libero_gb)} GB</b><span>liberi — il disco non è in tensione</span></div>
+  <div><b>0,9 GB</b><span>i dati che l'harness ha prodotto (media, sessioni, git)</span></div>
+  <div><b>${n1(6.2)} GB</b><span>recuperabili con una pulizia senza danni</span></div>`;
+
+/* ---------- legenda ---------- */
+document.getElementById('legenda').innerHTML = Object.keys(FAM)
+  .filter((k) => k !== 'gruppo' && k !== 'totale')
+  .map((k) => `<span><i style="background:${FAM[k].c}"></i>${FAM[k].n}</span>`).join('');
+
+/* ---------- treemap ---------- */
+function squarify(items, x, y, w, h) {
+  const tot = items.reduce((s, d) => s + d.gb, 0);
+  if (tot <= 0 || w <= 0 || h <= 0) return [];
+  const scala = (w * h) / tot;
+  const rest = items.slice().sort((a, b) => b.gb - a.gb);
+  const out = [];
+  let cx = x, cy = y, cw = w, ch = h;
+  const peggio = (riga, lato) => {
+    const s = riga.reduce((a, b) => a + b.area, 0);
+    const mx = Math.max(...riga.map((r) => r.area));
+    const mn = Math.min(...riga.map((r) => r.area));
+    if (s <= 0 || mn <= 0) return Infinity;
+    return Math.max((lato * lato * mx) / (s * s), (s * s) / (lato * lato * mn));
+  };
+  while (rest.length) {
+    const riga = [];
+    let areaRiga = 0, migliore = Infinity;
+    while (rest.length) {
+      const cand = {d: rest[0], area: rest[0].gb * scala};
+      const prova = riga.concat([cand]);
+      const lato = Math.min(cw, ch);
+      const p = peggio(prova, lato);
+      if (riga.length && p > migliore) break;
+      riga.push(cand); areaRiga += cand.area; migliore = p; rest.shift();
+    }
+    if (cw >= ch) {
+      const rw = Math.min(cw, areaRiga / ch);
+      let yy = cy;
+      for (const c of riga) {
+        const rh = Math.min(ch, rw ? c.area / rw : 0);
+        out.push({d: c.d, x: cx, y: yy, w: rw, h: rh}); yy += rh;
+      }
+      cx += rw; cw -= rw;
+    } else {
+      const rh = Math.min(ch, areaRiga / cw);
+      let xx = cx;
+      for (const c of riga) {
+        const rw = Math.min(cw, rh ? c.area / rh : 0);
+        out.push({d: c.d, x: xx, y: cy, w: rw, h: rh}); xx += rw;
+      }
+      cy += rh; ch -= rh;
+    }
+  }
+  return out;
+}
+
+let ZOOM = null;           // null = i cinque gruppi; altrimenti un gruppo
+let SCELTA = null;
+
+const tip = document.getElementById('tip');
+function mostraTip(ev, testo) {
+  tip.innerHTML = testo;
+  tip.style.opacity = '1';
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function nascondiTip() { tip.style.opacity = '0'; }
+
+function etichetta(cx, cy, w, h, nome, gib) {
+  if (w < 44 || h < 14) return '';
+  const car = Math.max(4, Math.floor(w / 7));
+  const taglia = Math.min(nome, Math.max(4, car));
+  const tronco = taglia.length < nome.length ? taglia.slice(0, Math.max(3, car - 1)) + '…' : nome;
+  const chiaro = h >= 30;
+  const st = 'stroke="rgba(0,0,0,.5)" stroke-width="2.5" style="paint-order:stroke"';
+  return `<text x="${cx + 6}" y="${cy + (chiaro ? 16 : 11)}" font-size="11.5" font-weight="600"
+  fill="#ffffff" ${st} pointer-events="none">${esc(tronco)}</text>` +
+    (chiaro ? `<text x="${cx + 6}" y="${cy + 29}" font-size="11" fill="#ffffff" opacity=".92"
+  pointer-events="none">${n1(gib)} GB</text>` : '');
+}
+
+function disegnaMappa() {
+  const host = document.getElementById('tm');
+  const W = Math.max(320, host.clientWidth);
+  const H = Math.max(400, Math.round(Math.min(W * 0.62, 560)));
+  const gruppi = ZOOM ? [ZOOM] : D.albero.figli;
+  const items = gruppi.map((g) => ({gb: g.gib, g}));
+  const rects = squarify(items, 0, 0, W, H);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Treemap dello spazio occupato per cartella e famiglia">`;
+  rects.forEach((r, idx) => {
+    const g = r.d.g;
+    const fascia = Math.min(22, Math.max(0, r.h * 0.28));
+    const colore = ZOOM ? '#334155' : '#334155';
+    svg += `<g class="gruppo" data-idx="${idx}">`;
+    svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#e9eef4" stroke="#fff" stroke-width="1"/>`;
+    if (r.h > 26 && r.w > 60) {
+      svg += `<text x="${r.x + 8}" y="${r.y + 15}" font-size="11.5" font-weight="650"
+        fill="#334155" pointer-events="none">${esc(g.nome.length > Math.floor(r.w / 7) ? g.nome.slice(0, Math.max(4, Math.floor(r.w / 7) - 1)) + '…' : g.nome)} · ${n1(g.gib)} GB</text>`;
+    }
+    const figli = (g.figli || []).filter((f) => f.gib > 0);
+    if (figli.length) {
+      const dentro = squarify(figli.map((f) => ({gb: f.gib, f})),
+        r.x + 1, r.y + (r.h > 26 && r.w > 60 ? 20 : 1), Math.max(1, r.w - 2), Math.max(1, r.h - (r.h > 26 && r.w > 60 ? 21 : 2)));
+      dentro.forEach((q) => {
+        const f = q.d.f;
+        const col = (FAM[f.famiglia] || FAM.altro).c;
+        svg += `<rect class="voce" data-perc="${esc(f.perc)}" data-gruppo="${esc(g.nome)}"
+          x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" width="${Math.max(0, q.w - 1.2).toFixed(1)}"
+          height="${Math.max(0, q.h - 1.2).toFixed(1)}" rx="2" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        svg += etichetta(q.x, q.y, q.w - 1.2, q.h - 1.2, f.nome, f.gib);
+      });
+    }
+    svg += '</g>';
+  });
+  svg += '</svg>';
+  host.innerHTML = svg;
+
+  /* eventi */
+  host.querySelectorAll('.voce').forEach((el) => {
+    el.addEventListener('mousemove', (ev) => {
+      const p = el.getAttribute('data-perc');
+      const f = FOGLIE.find((x) => x.percorso === p);
+      if (!f) return;
+      mostraTip(ev, `<b>${esc(f.nome)}</b><br>${n1(f.gib)} GB · ${n1(f.quota)}% del disco usato<br>
+        <span style="opacity:.75">${esc(f.percorso)}</span>`);
+    });
+    el.addEventListener('mouseleave', nascondiTip);
+    el.addEventListener('click', () => {
+      const p = el.getAttribute('data-perc');
+      const f = FOGLIE.find((x) => x.percorso === p);
+      if (f) mostraDettaglio(f);
+    });
+  });
+  host.querySelectorAll('.gruppo').forEach((el) => {
+    el.addEventListener('dblclick', (ev) => {
+      ev.preventDefault();
+      const idx = Number(el.getAttribute('data-idx'));
+      if (!ZOOM) { ZOOM = gruppi[idx]; } else { ZOOM = null; }
+      disegnaMappa(); disegnaBriciola();
+    });
+  });
+
+  disegnaBriciola();
+}
+
+function disegnaBriciola() {
+  const b = document.getElementById('briciola');
+  const pezzi = [];
+  pezzi.push(ZOOM
+    ? `<button id="su">← tutti` + `</button><span>dentro <b>${esc(ZOOM.nome)}</b> (${n1(ZOOM.gib)} GB)</span>`
+    : `<span><b>Tutto il disco</b> · ${n1(D.df.usato_gb)} GB usati; doppio clic su un riquadro per entrarci</span>`);
+  b.innerHTML = pezzi.join(' ');
+  const su = document.getElementById('su');
+  if (su) su.addEventListener('click', () => { ZOOM = null; disegnaMappa(); });
+}
+
+function mostraDettaglio(f) {
+  SCELTA = f;
+  const fam = FAM[f.famiglia] || FAM.altro;
+  const nota = NOTE[f.percorso] || 'Nessuna nota: è una voce misurata con <code>du</code>.';
+  document.getElementById('dettaglio').innerHTML = `
+    <p class="nome">${esc(f.nome)}</p>
+    <p class="perc">${esc(f.percorso)}</p>
+    <dl>
+      <dt>Spazio</dt><dd>${n1(f.gib)} GB</dd>
+      <dt>Del disco usato</dt><dd>${n1(f.quota)}%</dd>
+      <dt>Gruppo</dt><dd>${esc(f.gruppo)}</dd>
+      <dt>Famiglia</dt><dd><span class="punto" style="background:${fam.c}"></span>${esc(fam.n)}</dd>
+    </dl>
+    <p class="nota">${nota}</p>`;
+}
+
+/* ---------- classifica ---------- */
+(function classifica() {
+  const top = FOGLIE.slice(0, 14);
+  const massimo = top[0].gib;
+  document.getElementById('classifica').innerHTML = top.map((f) => {
+    const col = (FAM[f.famiglia] || FAM.altro).c;
+    return `<div class="riga">
+      <div class="et" title="${esc(f.percorso)}">${esc(f.nome)}</div>
+      <div class="ba"><i style="width:${(f.gib / massimo) * 100}%;background:${col}"></i></div>
+      <div class="nu">${n1(f.gib)} GB</div>
+    </div>`;
+  }).join('') + `<div class="totale"><span>Le 14 voci insieme</span><span>${n1(top.reduce((s, f) => s + f.gib, 0))} GB su ${n1(USATO)} (${Math.round(top.reduce((s, f) => s + f.gib, 0) / USATO * 100)}%)</span></div>`;
+})();
+
+/* ---------- liberabile ---------- */
+const LIBERABILE = [
+  {cosa:'journal systemd (log di sistema)', gb:1.8, cmd:'journalctl --vacuum-size=200M',
+   nota:'tiene gli ultimi 200 MB di log'},
+  {cosa:'cache di build di Docker', gb:1.0, cmd:'docker builder prune -f',
+   nota:'layer intermedi non più usati'},
+  {cosa:'immagini Docker non usate', gb:1.3, cmd:'docker image prune -a',
+   nota:'attenzione: rimuove le immagini che nessun container usa'},
+  {cosa:'cache npm (root + admin)', gb:1.3, cmd:'npm cache clean --force',
+   nota:'si rigenera al prossimo npm install'},
+  {cosa:'cache pip', gb:0.6, cmd:'pip cache purge (dentro i venv)',
+   nota:'si rigenera al prossimo pip install'},
+  {cosa:'cache apt', gb:0.2, cmd:'apt-get clean',
+   nota:'pacchetti .deb già installati'}
+];
+(function liberabile() {
+  const tot = LIBERABILE.reduce((s, x) => s + x.gb, 0);
+  document.getElementById('liberabile').innerHTML = LIBERABILE.map((x) =>
+    `<div class="riga"><div class="et">${esc(x.cosa)}</div>
+      <div class="ba"><i style="width:${(x.gb / 2) * 100}%;background:#0d9488"></i></div>
+      <div class="nu">${n1(x.gb)} GB</div></div>
+     <div style="font-size:12.5px;color:#475569;padding:0 0 8px 0">
+       <code>${esc(x.cmd)}</code> — ${esc(x.nota)}</div>`).join('') +
+    `<div class="totale"><span>Insieme</span><span>${n1(tot)} GB · il disco passerebbe da ${n1(USATO)} a ${n1(USATO - tot)} GB usati (${Math.round((USATO - tot) / D.df.totale_gb * 100)}%)</span></div>`;
+})();
+
+/* ---------- tabella ---------- */
+let ordine = {k:'gib', su:false};
+function riempiTabella() {
+  const q = document.getElementById('cerca').value.trim().toLowerCase();
+  const righe = FOGLIE.filter((f) => !q ||
+    (f.nome + ' ' + f.percorso + ' ' + f.gruppo + ' ' + (FAM[f.famiglia]?.n || '')).toLowerCase().includes(q));
+  const k = ordine.k;
+  righe.sort((a, b) => {
+    const x = a[k], y = b[k];
+    if (typeof x === 'number') return ordine.su ? x - y : y - x;
+    return ordine.su ? String(x).localeCompare(String(y)) : String(y).localeCompare(String(x));
+  });
+  document.querySelector('#tabella tbody').innerHTML = righe.map((f) => {
+    const fam = FAM[f.famiglia] || FAM.altro;
+    return `<tr>
+      <td>${esc(f.nome)}</td>
+      <td>${esc(f.gruppo)}</td>
+      <td class="perc">${esc(f.percorso)}</td>
+      <td><span class="punto" style="background:${fam.c}"></span>${esc(fam.n)}</td>
+      <td class="num">${n1(f.gib)}</td>
+      <td class="num perc">${n1(f.quota)}%</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" style="color:#475569">Nessuna voce corrisponde alla ricerca.</td></tr>';
+  document.getElementById('conteggio').textContent =
+    `${righe.length} voci mostrate su ${FOGLIE.length} · ${n1(righe.reduce((s, f) => s + f.gib, 0))} GB`;
+}
+document.getElementById('cerca').addEventListener('input', riempiTabella);
+document.querySelectorAll('#tabella th').forEach((th) => {
+  th.addEventListener('click', () => {
+    const k = th.getAttribute('data-k');
+    ordine = {k, su: ordine.k === k ? !ordine.su : (k === 'gib' ? false : true)};
+    riempiTabella();
+  });
+});
+
+/* ---------- avvio ---------- */
+document.getElementById('data').textContent = D.quando;
+document.getElementById('piè').innerHTML =
+  `Come sono misurati i numeri: <code>du -sx --block-size=1024</code> su ogni percorso, il 29/12/2026 (stesse misure di <code>df -h /</code>); 1 GB = 1024 MB. ` +
+  `Le voci sono al netto dei figli elencati a parte, così il totale dei rettangoli resta uguale allo spazio occupato. ` +
+  `Sono esclusi i file system in sola lettura e le altre partizioni (tester07/08 sono immagini separate). ` +
+  `I pesi dei modelli HuggingFace si contano in <code>~/.cache/huggingface</code>; l'harness ha anche il suo <code>backups</code> dentro <code>/root/pi-harness</code>.`;
+
+disegnaMappa();
+riempiTabella();
+let ultimaW = document.getElementById('tm').clientWidth;
+addEventListener('resize', () => { const h = document.getElementById('tm').clientWidth; if (Math.abs(h - ultimaW) > 2) { ultimaW = h; disegnaMappa(); } });
+</script>
+</body>
+</html>
