@@ -14,9 +14,61 @@
  *
  * Uso:  node media/memoria/memoria-build.mjs [--forza] [--atlante] [--json]
  */
-import { buildIndice, statoMemoria } from "./memoria-index.mjs";
+import { buildIndice, caricaIndice, statoMemoria } from "./memoria-index.mjs";
+import { aggiornaEmbedding, caricaEmbedding, coperturaEmbedding } from "./memoria-embedding.mjs";
 import { buildGrafo } from "./memoria-graph.mjs";
 import { buildWiki } from "./memoria-wiki.mjs";
+
+/**
+ * QUANTI FRAMMENTI SENZA VETTORE SI RINcorrono DA SOLI a fine sessione.
+ *
+ * PERCHÉ UNA SOGLIA E NON «SEMPRE». Indice e vettori si aggiornano con due strade diverse: a
+ * fine sessione l'indice si ricostruisce da solo, i vettori no, perché ogni chiamata si paga.
+ * Senza un passo automatico il buco si riapre a ogni turno (misurato il 30/12/2026: 5-7
+ * frammenti nuovi ogni volta) e la nuvola resta indietro di giorni. Con un tetto basso il caso
+ * normale (qualche frammento) si chiude in silenzio per pochi millesimi di dollaro, mentre il
+ * caso eccezionale — indice rifatto da zero, 6.000 frammenti, ~0,17 $ e ~4 minuti — non parte
+ * MAI da solo: si fa dal pulsante, con conferma.
+ */
+export const TETTO_VETTORI_AUTO = 64;
+
+/** Decide se aggiornare i vettori automaticamente. PURA: si può provare senza toccare nulla. */
+export function decidiVettoriAuto({ mancanti = 0, tetto = TETTO_VETTORI_AUTO, haChiave = false } = {}) {
+  const n = Number(mancanti) || 0;
+  if (n <= 0) return { fare: false, motivo: "tutti i frammenti hanno il vettore" };
+  if (!haChiave) return { fare: false, motivo: "GEMINI_API_KEY assente" };
+  if (n > tetto) return { fare: false, motivo: `troppi frammenti senza vettore (${n} > ${tetto}): si aggiorna a mano` };
+  return { fare: true, motivo: `${n} frammenti senza vettore` };
+}
+
+/** Un aggiornamento dei vettori alla volta: due sessioni chiuse insieme non devono scrivere lo
+ *  stesso file in parallelo. */
+let inCorsoVettori = null;
+
+export async function aggiornaVettoriAutomatico({ tetto = TETTO_VETTORI_AUTO } = {}) {
+  if (inCorsoVettori) return { ...(await inCorsoVettori), condiviso: true };
+  const lavoro = (async () => {
+    const [indice, emb] = await Promise.all([caricaIndice().catch(() => null), caricaEmbedding().catch(() => null)]);
+    const cop = coperturaEmbedding(indice, emb);
+    const d = decidiVettoriAuto({ mancanti: cop.mancanti, tetto, haChiave: Boolean(String(process.env.GEMINI_API_KEY || "").trim()) });
+    if (!d.fare) return { fatto: false, motivo: d.motivo, calcolati: 0, mancanti: cop.mancanti };
+    const r = await aggiornaEmbedding(indice).catch((e) => ({ calcolati: 0, errore: String(e?.message || e) }));
+    const dopo = await caricaEmbedding().catch(() => null);
+    return {
+      fatto: !r.errore,
+      calcolati: r.calcolati || 0,
+      totale: r.totale ?? null,
+      motivo: r.errore || d.motivo,
+      mancanti: coperturaEmbedding(indice, dopo).mancanti,
+    };
+  })();
+  inCorsoVettori = lavoro;
+  try {
+    return await lavoro;
+  } finally {
+    if (inCorsoVettori === lavoro) inCorsoVettori = null;
+  }
+}
 
 /**
  * Ricostruisce la memoria. Ogni passo è isolato: un errore non impedisce gli altri e finisce
@@ -87,10 +139,16 @@ export async function ricostruisci({ forza = false, silenzioso = true, atlante =
  * Le sessioni SENZA richieste non producono episodio: una chat aperta e mai usata non entra
  * nella memoria (nessun rumore) e la funzione lo dichiara con `episodi: 0`.
  */
-export async function aggiornaDopoSessione({ sessioneFile = null, progetto = "", silenzioso = true, atlante = false } = {}) {
+export async function aggiornaDopoSessione({ sessioneFile = null, progetto = "", silenzioso = true, atlante = false, vettori = true } = {}) {
   const { episodiDaSessioni } = await import("./memoria-episodio.mjs");
   const episodi = await episodiDaSessioni({ sessioneFile, progetto }).catch((e) => [{ errore: String(e?.message || e) }]);
   const esito = await ricostruisci({ silenzioso, passi: { indice: true, grafo: true, wiki: true }, atlante });
+  // I vettori, se il buco è piccolo (vedi TETTO_VETTORI_AUTO). Best-effort: un errore qui non
+  // deve far fallire l'archiviazione — l'episodio e l'indice sono già salvi, e la copertura
+  // mancante la dichiara la scheda. `vettori: false` serve ai test (non chiamano API a pagamento).
+  if (vettori) {
+    esito.vettori = await aggiornaVettoriAutomatico().catch((e) => ({ fatto: false, calcolati: 0, motivo: String(e?.message || e) }));
+  }
   return { episodi: episodi.length, ...esito };
 }
 

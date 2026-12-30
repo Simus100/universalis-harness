@@ -160,7 +160,21 @@ console.log("5) copertura dei vettori: si conta per HASH del testo, non per id")
   ok(c4.mancanti === 0 && c4.da_aggiornare === false, "indice vuoto: nessun buco inventato");
 }
 
-console.log("6) guardia sulla fonte: le due copie della matematica non devono divergere in silenzio");
+console.log("6) la soglia dell'aggiornamento automatico dei vettori (pura, nessuna chiamata)");
+{
+  const { decidiVettoriAuto, TETTO_VETTORI_AUTO } = await import("./memoria/memoria-build.mjs");
+  ok(TETTO_VETTORI_AUTO === 64, `il tetto è dichiarato e basso (${TETTO_VETTORI_AUTO})`);
+  ok(decidiVettoriAuto({ mancanti: 0, haChiave: true }).fare === false, "niente da fare: non fa nulla");
+  ok(decidiVettoriAuto({ mancanti: 7, haChiave: true }).fare === true, "sette frammenti: si chiude in silenzio");
+  ok(decidiVettoriAuto({ mancanti: 7, haChiave: false }).fare === false, "senza chiave: non ci prova");
+  ok(decidiVettoriAuto({ mancanti: 6000, haChiave: true }).fare === false, "un ricalcolo massivo NON parte da solo");
+  ok(decidiVettoriAuto({ mancanti: 64, haChiave: true }).fare === true, "il tetto è compreso");
+  ok(decidiVettoriAuto({ mancanti: 65, haChiave: true }).fare === false, "un frammento oltre il tetto: si va a mano");
+  ok(decidiVettoriAuto({ mancanti: NaN, haChiave: true }).fare === false, "NaN non fa partire nulla");
+  ok(typeof decidiVettoriAuto({ mancanti: 3, haChiave: false }).motivo === "string", "dice sempre il perché");
+}
+
+console.log("7) guardia sulla fonte: le due copie della matematica non devono divergere in silenzio");
 {
   const sorgente = readFileSync(new URL("./memoria/proiezione-vista.mjs", import.meta.url), "utf8");
   ok(/function precalcolaSchermo/.test(sorgente), "esiste il precalcolo delle coordinate");

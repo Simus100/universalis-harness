@@ -593,7 +593,7 @@ await prova("archiviare una sessione chiusa rigenera ANCHE l'atlante (la vista r
   // Il difetto misurato: la chiusura di una chat archiviava l'episodio e ricostruiva indice,
   // grafo e wiki, ma NON l'atlante — che ha i dati incorporati, quindi restava indietro di
   // un'intera sessione di lavoro mostrando una data che nessuno confrontava.
-  const esito = await aggiornaDopoSessione({ sessioneFile: await unaSessioneVecchia(), atlante: true });
+  const esito = await aggiornaDopoSessione({ sessioneFile: await unaSessioneVecchia(), atlante: true, vettori: false });
   assert(esito.atlante?.ok, `atlante non rigenerato: ${JSON.stringify(esito.errori)}`);
   const g = JSON.parse(readFileSync(join("media", "memoria", "grafo.json"), "utf8"));
   const h = readFileSync(join("media", "memoria", "atlante.html"), "utf8");
