@@ -45,7 +45,7 @@ import { datiVista as memoriaVista, graphQuery as memoriaGraphQuery, schedaNodo 
 import { leggiWiki as memoriaWiki, linkRotti as memoriaLinkRotti } from "./media/memoria/memoria-wiki.mjs";
 import { ricostruisci as memoriaRicostruisci, aggiornaDopoSessione as memoriaArchiviaSessione } from "./media/memoria/memoria-build.mjs";
 import { pacchetto as memoriaPacchetto, statoMemoria as memoriaStato, indiceDaAggiornare as memoriaIndiceDaAggiornare, caricaIndice as memoriaIndice } from "./media/memoria/memoria-index.mjs";
-import { vettoreDiFrammento as memoriaVettore } from "./media/memoria/memoria-embedding.mjs";
+import { vettoreDiFrammento as memoriaVettore, aggiornaEmbedding, caricaEmbedding, coperturaEmbedding } from "./media/memoria/memoria-embedding.mjs";
 import { proiezione as memoriaProiezione, statoProiezione as memoriaStatoProiezione, similiA as memoriaSimili } from "./media/memoria/memoria-proiezione.mjs";
 import { genera as memoriaGenera, paroleChiave as memoriaParole } from "./media/memoria/memoria-decoder.mjs";
 import { createDecisionMService } from "./media/decision-m-service.mjs";
@@ -5599,6 +5599,13 @@ const server = http.createServer(async (req, res) => {
     // Se la cache non c'è o è vecchia, la risposta lo DICE (`ok:false` + `motivo`).
     if (req.method === "GET" && url.pathname === "/api/memoria/proiezione") {
       const r = await memoriaProiezione({ forza: false, soloLettura: true }).catch((e) => ({ ok: false, motivo: String(e?.message || e) }));
+      // La copertura viaggia CON la nuvola: chi guarda la proiezione deve sapere subito se i
+      // punti che vede sono tutti i frammenti o solo quelli che hanno un vettore (i vettori
+      // si aggiornano a mano, l'indice da solo: senza questo numero la nuvola sembra ferma).
+      if (r.ok) {
+        const [indice, emb] = await Promise.all([memoriaIndice().catch(() => null), caricaEmbedding().catch(() => null)]);
+        r.copertura = coperturaEmbedding(indice, emb);
+      }
       return json(res, r.ok ? 200 : 200, r);
     }
 
@@ -5708,6 +5715,24 @@ const server = http.createServer(async (req, res) => {
         memoriaWiki(nodo).catch((e) => ({ ok: false, testo: String(e?.message || e) })),
       ]);
       return json(res, 200, { scheda, pagina: { ok: pagina.ok, id: pagina.id || null, testo: pagina.testo } });
+    }
+
+    // Aggiorna SOLO i vettori mancanti o cambiati (incrementale, via hash del testo).
+    // È un'azione dell'utente perché costa chiamate a pagamento: il pulsante compare quando
+    // `copertura.mancanti` > 0, e la POST non fa nulla di più di quello che farebbe il CLI.
+    if (req.method === "POST" && url.pathname === "/api/memoria/embedding/aggiorna") {
+      const indice = await memoriaIndice().catch(() => null);
+      if (!indice) return json(res, 400, { ok: false, motivo: "indice assente: ricostruisci prima" });
+      const r = await aggiornaEmbedding(indice).catch((e) => ({ calcolati: 0, totale: 0, errore: String(e?.message || e) }));
+      const emb = await caricaEmbedding().catch(() => null);
+      const copertura = coperturaEmbedding(indice, emb);
+      return json(res, r.errore ? 500 : 200, {
+        ok: !r.errore,
+        calcolati: r.calcolati ?? 0,
+        totale: r.totale ?? 0,
+        motivo: r.errore || null,
+        copertura,
+      });
     }
 
     if (req.method === "POST" && url.pathname === "/api/memoria/ricostruisci") {

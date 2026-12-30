@@ -626,7 +626,7 @@ export function diagnosi(indice, query, classifica) {
 /** Ricerca, deduplicata per file (il secondo frammento dello stesso file aggiunge poco). */
 /* Memoria semantica: importato qui; se l'indice degli embedding non c'e' (o l'API non risponde)
    le funzioni degradano a [] e la ricerca resta quella del BM25. */
-import { cercaSemantica, statoEmbedding } from "./memoria-embedding.mjs";
+import { caricaEmbedding, cercaSemantica, coperturaEmbedding, statoEmbedding } from "./memoria-embedding.mjs";
 
 export async function cerca(query, { limite = 12, ambito = null, perFileUnico = true } = {}) {
   const indice = await caricaIndice();
@@ -763,6 +763,10 @@ export async function statoMemoria() {
   } catch {
     episodi = [];
   }
+  // La COPERTURA: quanti frammenti dell'indice hanno davvero il vettore. Indice e vettori si
+  // aggiornano con due comandi diversi (i vettori costano chiamate e restano indietro in
+  // silenzio): il numero si legge qui, e la scheda lo mostra quando c'è un buco.
+  const emb = await caricaEmbedding().catch(() => null);
   return {
     indice: indice
       ? { generato: indice.generato, file: indice.files?.length ?? 0, frammenti: indice.n_frammenti, kb: info ? Math.round(info.size / 1024) : null }
@@ -770,6 +774,9 @@ export async function statoMemoria() {
     da_aggiornare: daAggiornare,
     episodi: episodi.length,
     oggi: oggi(),
-    embedding: await statoEmbedding().catch(() => ({ presente: false })),
+    embedding: {
+      ...(await statoEmbedding().catch(() => ({ presente: false }))),
+      copertura: coperturaEmbedding(indice, emb),
+    },
   };
 }

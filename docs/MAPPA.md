@@ -5,13 +5,13 @@
 
 # Mappa della dashboard
 
-Generata il 2026-12-29 da `scripts/mappa-dashboard.mjs`.
+Generata il 2026-12-30 da `scripts/mappa-dashboard.mjs`.
 
-- `dashboard.mjs` — **7753 righe**, 33 sezioni, 176 funzioni di primo livello, 117 costanti, 50 globali mutabili, 102 rotte API
-- `dashboard.html` — **702 righe**: 1 di `script`, 701 di markup; 440 funzioni nello script
-- `media/*.mjs` — **53 moduli** di codice fuori dal monolite (59 file di test a parte)
+- `dashboard.mjs` — **7778 righe**, 33 sezioni, 176 funzioni di primo livello, 117 costanti, 50 globali mutabili, 103 rotte API
+- `dashboard.html` — **703 righe**: 1 di `script`, 702 di markup; 442 funzioni nello script
+- `media/*.mjs` — **53 moduli** di codice fuori dal monolite (60 file di test a parte)
 - `dashboard.css` — **2258 righe** (161 KB) di foglio di stile: il blocco CSS che prima stava dentro `dashboard.html`, servito da `/dashboard.css`
-- `dashboard.js` — **11561 righe** (516 KB) di JavaScript del frontend: il blocco che prima stava dentro `dashboard.html`, servito da `/dashboard.js`
+- `dashboard.js` — **11619 righe** (519 KB) di JavaScript del frontend: il blocco che prima stava dentro `dashboard.html`, servito da `/dashboard.js`
 
 ## Come si legge
 
@@ -56,7 +56,7 @@ Generata il 2026-12-29 da `scripts/mappa-dashboard.mjs`.
 | 4583 | 431 | documenti PDF |
 | 5014 | 110 | HTTP helpers |
 | 5124 | 78 | prompt con allegati |
-| 5202 | 2552 | HTTP server |
+| 5202 | 2577 | HTTP server |
 
 ## dashboard.mjs — funzioni di primo livello (176)
 
@@ -237,7 +237,7 @@ Generata il 2026-12-29 da `scripts/mappa-dashboard.mjs`.
 | 5062 | 36 | `json` | HTTP helpers |
 | 5098 | 20 | `errorResponse` | HTTP helpers |
 | 5118 | 12 | `contentDisposition` | HTTP helpers |
-| 5130 | 2624 | `buildPromptPayload` | prompt con allegati |
+| 5130 | 2649 | `buildPromptPayload` | prompt con allegati |
 
 ## dashboard.mjs — globali mutabili (50)
 
@@ -419,12 +419,12 @@ quel pezzo di file è un blocco unico.
 | 5085 | `ERRNO_HTTP` | HTTP helpers |
 | 5088 | `MESSAGGI_ERRNO` | HTTP helpers |
 
-## dashboard.mjs — rotte API (102)
+## dashboard.mjs — rotte API (103)
 
 Per prefisso:
 
+- `/api/memoria` — 12
 - `/api/browser` — 12
-- `/api/memoria` — 11
 - `/api/timestral` — 7
 - `/api/sessions` — 7
 - `/api/schedules` — 7
@@ -473,106 +473,107 @@ Per prefisso:
 | 5417 | `/api/health` |
 | 5588 | `/api/memoria` |
 | 5600 | `/api/memoria/proiezione` |
-| 5606 | `/api/memoria/proiezione/calcola` |
-| 5614 | `/api/memoria/frammento` |
-| 5637 | `/api/memoria/genera` |
-| 5666 | `/api/memoria/parole` |
-| 5677 | `/api/memoria/simili` |
-| 5686 | `/api/memoria/cerca` |
-| 5694 | `/api/memoria/grafo` |
-| 5703 | `/api/memoria/nodo` |
-| 5713 | `/api/memoria/ricostruisci` |
-| 5802 | `/api/decision_m` |
-| 5806 | `/api/decision_m` |
-| 5852 | `/api/decision_m/decide` |
-| 5875 | `/api/timestral` |
-| 5901 | `/api/timestral` |
-| 5930 | `/api/timestral/insight` |
-| 5954 | `/api/timestral/backtest` |
-| 5987 | `/api/timestral/dati/elimina` |
-| 6001 | `/api/timestral/dati` |
-| 6023 | `/api/timestral/forecast` |
-| 6066 | `/api/providers` |
-| 6113 | `/api/providers` |
-| 6124 | `/api/providers/key` |
-| 6154 | `/api/immagini` |
-| 6171 | `/api/immagini` |
-| 6191 | `/api/immagini/genera` |
-| 6251 | `/api/ask` |
-| 6256 | `/api/ask` |
-| 6271 | `/api/ask/respond` |
-| 6288 | `/api/prompt` |
-| 6343 | `/api/abort` |
-| 6371 | `/api/messages/edit` |
-| 6371 | `/api/messages/regenerate` |
-| 6372 | `/api/messages/edit` |
-| 6402 | `/api/chat/upload` |
-| 6431 | `/api/sessions` |
-| 6436 | `/api/sessions/search` |
-| 6442 | `/api/search/files` |
-| 6463 | `/api/sessions/export` |
-| 6501 | `/api/sessions/new` |
-| 6509 | `/api/sessions/open` |
-| 6521 | `/api/sessions/rename` |
-| 6544 | `/api/sessions/delete` |
-| 6563 | `/api/goals` |
-| 6568 | `/api/goals` |
-| 6585 | `/api/goals/delete` |
-| 6597 | `/api/goals/execute` |
-| 6620 | `/api/progetto` |
-| 6624 | `/api/progetto` |
-| 6679 | `/api/schedules` |
-| 6684 | `/api/schedules/validate` |
-| 6696 | `/api/schedules` |
-| 6713 | `/api/schedules/toggle` |
-| 6732 | `/api/schedules/delete` |
-| 6745 | `/api/schedules/run` |
-| 6758 | `/api/schedules/log` |
-| 6768 | `/api/thinking` |
-| 6782 | `/api/subagents` |
-| 6804 | `/api/browser` |
-| 6829 | `/api/browser/live` |
-| 6835 | `/api/browser/live/frame` |
-| 6842 | `/api/browser/open` |
-| 6854 | `/api/browser/press` |
-| 6871 | `/api/browser/inserttext` |
-| 6886 | `/api/browser/reload` |
-| 6897 | `/api/browser/history` |
-| 6909 | `/api/browser/viewport` |
-| 6920 | `/api/browser/watch` |
-| 6935 | `/api/browser/input` |
-| 6953 | `/api/browser/control` |
-| 6971 | `/api/compact` |
-| 7006 | `/api/model` |
-| 7029 | `/api/files` |
-| 7033 | `/api/file` |
-| 7037 | `/api/file` |
-| 7055 | `/api/file/mkdir` |
-| 7064 | `/api/file/rename` |
-| 7095 | `/api/file/delete` |
-| 7109 | `/api/resolve-files` |
-| 7125 | `/api/download` |
-| 7156 | `/api/image` |
-| 7237 | `/api/video` |
-| 7362 | `/api/pdf` |
-| 7537 | `/api/tts` |
-| 7548 | `/api/tts/job` |
-| 7565 | `/api/tts` |
-| 7593 | `/api/tts/prefs` |
-| 7600 | `/api/tts/export` |
-| 7610 | `/api/tts/poda` |
-| 7613 | `/api/tts/audio` |
-| 7654 | `/api/upload` |
+| 5613 | `/api/memoria/proiezione/calcola` |
+| 5621 | `/api/memoria/frammento` |
+| 5644 | `/api/memoria/genera` |
+| 5673 | `/api/memoria/parole` |
+| 5684 | `/api/memoria/simili` |
+| 5693 | `/api/memoria/cerca` |
+| 5701 | `/api/memoria/grafo` |
+| 5710 | `/api/memoria/nodo` |
+| 5723 | `/api/memoria/embedding/aggiorna` |
+| 5738 | `/api/memoria/ricostruisci` |
+| 5827 | `/api/decision_m` |
+| 5831 | `/api/decision_m` |
+| 5877 | `/api/decision_m/decide` |
+| 5900 | `/api/timestral` |
+| 5926 | `/api/timestral` |
+| 5955 | `/api/timestral/insight` |
+| 5979 | `/api/timestral/backtest` |
+| 6012 | `/api/timestral/dati/elimina` |
+| 6026 | `/api/timestral/dati` |
+| 6048 | `/api/timestral/forecast` |
+| 6091 | `/api/providers` |
+| 6138 | `/api/providers` |
+| 6149 | `/api/providers/key` |
+| 6179 | `/api/immagini` |
+| 6196 | `/api/immagini` |
+| 6216 | `/api/immagini/genera` |
+| 6276 | `/api/ask` |
+| 6281 | `/api/ask` |
+| 6296 | `/api/ask/respond` |
+| 6313 | `/api/prompt` |
+| 6368 | `/api/abort` |
+| 6396 | `/api/messages/edit` |
+| 6396 | `/api/messages/regenerate` |
+| 6397 | `/api/messages/edit` |
+| 6427 | `/api/chat/upload` |
+| 6456 | `/api/sessions` |
+| 6461 | `/api/sessions/search` |
+| 6467 | `/api/search/files` |
+| 6488 | `/api/sessions/export` |
+| 6526 | `/api/sessions/new` |
+| 6534 | `/api/sessions/open` |
+| 6546 | `/api/sessions/rename` |
+| 6569 | `/api/sessions/delete` |
+| 6588 | `/api/goals` |
+| 6593 | `/api/goals` |
+| 6610 | `/api/goals/delete` |
+| 6622 | `/api/goals/execute` |
+| 6645 | `/api/progetto` |
+| 6649 | `/api/progetto` |
+| 6704 | `/api/schedules` |
+| 6709 | `/api/schedules/validate` |
+| 6721 | `/api/schedules` |
+| 6738 | `/api/schedules/toggle` |
+| 6757 | `/api/schedules/delete` |
+| 6770 | `/api/schedules/run` |
+| 6783 | `/api/schedules/log` |
+| 6793 | `/api/thinking` |
+| 6807 | `/api/subagents` |
+| 6829 | `/api/browser` |
+| 6854 | `/api/browser/live` |
+| 6860 | `/api/browser/live/frame` |
+| 6867 | `/api/browser/open` |
+| 6879 | `/api/browser/press` |
+| 6896 | `/api/browser/inserttext` |
+| 6911 | `/api/browser/reload` |
+| 6922 | `/api/browser/history` |
+| 6934 | `/api/browser/viewport` |
+| 6945 | `/api/browser/watch` |
+| 6960 | `/api/browser/input` |
+| 6978 | `/api/browser/control` |
+| 6996 | `/api/compact` |
+| 7031 | `/api/model` |
+| 7054 | `/api/files` |
+| 7058 | `/api/file` |
+| 7062 | `/api/file` |
+| 7080 | `/api/file/mkdir` |
+| 7089 | `/api/file/rename` |
+| 7120 | `/api/file/delete` |
+| 7134 | `/api/resolve-files` |
+| 7150 | `/api/download` |
+| 7181 | `/api/image` |
+| 7262 | `/api/video` |
+| 7387 | `/api/pdf` |
+| 7562 | `/api/tts` |
+| 7573 | `/api/tts/job` |
+| 7590 | `/api/tts` |
+| 7618 | `/api/tts/prefs` |
+| 7625 | `/api/tts/export` |
+| 7635 | `/api/tts/poda` |
+| 7638 | `/api/tts/audio` |
+| 7679 | `/api/upload` |
 
 ## dashboard.html — i blocchi
 
 | blocco | da riga | a riga | righe |
 |---|---:|---:|---:|
-| `script` (in `dashboard.js`) | 1 | 11561 | 11561 |
+| `script` (in `dashboard.js`) | 1 | 11619 | 11619 |
 | `style` (in `dashboard.css`) | 1 | 2258 | 2258 |
-| markup | — | — | 701 |
+| markup | — | — | 702 |
 
-### frontend — funzioni del JavaScript (440)
+### frontend — funzioni del JavaScript (442)
 
 | riga | nome |
 |---:|---|
@@ -805,217 +806,219 @@ Per prefisso:
 | 5920 | `showTab` |
 | 6018 | `memQuando` |
 | 6024 | `caricaMemoria` |
-| 6037 | `renderMemoriaStato` |
-| 6064 | `disegnaAtlante` |
-| 6105 | `aggiornaControlliMemoria` |
-| 6126 | `riagganciaNodoMemoria` |
-| 6147 | `disegnaGraficiMemoria` |
-| 6189 | `renderMemoriaBuchi` |
-| 6266 | `costruisciFiltriMemoria` |
-| 6320 | `apriNodoMemoria` |
-| 6446 | `bottoneVistaPro` |
-| 6455 | `impostaVistaMemoria` |
-| 6474 | `avviaProiezione` |
-| 6513 | `costruisciAmbitiPro` |
-| 6533 | `aggiornaControlliPro` |
-| 6549 | `memorizzaNellaStoria` |
-| 6558 | `aggiornaStoriaPro` |
-| 6564 | `vaiNellaStoria` |
-| 6576 | `disegnaVettorePro` |
-| 6621 | `selezionaFrammentoPro` |
-| 6698 | `leggiParametriDec` |
-| 6707 | `mostraValoriDec` |
-| 6719 | `programmaGenerazioneDec` |
-| 6726 | `generaDallaMemoria` |
-| 6799 | `deselezionaFrammentoPro` |
-| 6855 | `openInEditor` |
-| 6866 | `fmtSize` |
-| 6875 | `jr` |
-| 6877 | `renderCrumbs` |
-| 6908 | `frow` |
-| 6922 | `stellaProgetto` |
-| 6945 | `progettoAzione` |
-| 6964 | `loadDir` |
-| 6987 | `refreshDir` |
-| 6989 | `openFile` |
-| 7018 | `jumpToLine` |
-| 7031 | `closeEditor` |
-| 7081 | `imgMime` |
-| 7082 | `isImage` |
-| 7084 | `isPdf` |
-| 7086 | `isTestoLeggibile` |
-| 7097 | `openPdfViewer` |
-| 7128 | `pMostra` |
-| 7156 | `pVai` |
-| 7164 | `pZoom` |
-| 7171 | `pAdatta` |
-| 7176 | `closePdfViewer` |
-| 7234 | `vStageBox` |
-| 7240 | `vFitScale` |
-| 7248 | `vApplica` |
-| 7271 | `vClampPan` |
-| 7287 | `vZoomA` |
-| 7301 | `vAdatta` |
-| 7306 | `vRuota` |
-| 7313 | `vCicloZoom` |
-| 7320 | `vSetInfo` |
-| 7335 | `vCaricaGalleria` |
-| 7349 | `openViewer` |
-| 7359 | `vMostra` |
-| 7403 | `vVai` |
-| 7409 | `closeViewer` |
-| 7428 | `setVFull` |
-| 7439 | `vDistanza` |
-| 7443 | `vCentro` |
-| 7477 | `vRilascia` |
-| 7574 | `ttsAudio` |
-| 7576 | `ttsTempo` |
-| 7584 | `ttsNomeDownload` |
-| 7596 | `ttsCarica` |
-| 7611 | `ttsPulsantino` |
-| 7626 | `ttsPopolaMenuFeatures` |
-| 7654 | `ttsOpzioniVoci` |
-| 7661 | `ttsMenuVelocita` |
-| 7669 | `ttsGenera` |
-| 7710 | `ttsFerma` |
-| 7726 | `ttsPlayerInline` |
-| 7783 | `ttsRicarica` |
-| 7811 | `ttsMontalo` |
-| 7834 | `ttsDisegnaParagrafi` |
-| 7862 | `ttsAlterna` |
-| 7882 | `ttsEvidenzia` |
-| 7923 | `ttsSalvaPrefs` |
-| 7936 | `ttsApriLettore` |
-| 7986 | `ttsChiudiLettore` |
-| 8023 | `ttsSalta` |
-| 8072 | `ttsFerma0` |
-| 8086 | `ttsCambiaVelocita` |
-| 8119 | `renderCompactBtn` |
-| 8127 | `doCompact` |
-| 8170 | `liveAggiornaPallino` |
-| 8181 | `applyLive` |
-| 8234 | `openLive` |
-| 8255 | `loadLastFrame` |
-| 8269 | `liveRenderFrame` |
-| 8286 | `startWatch` |
-| 8307 | `stopWatch` |
-| 8322 | `setControl` |
-| 8338 | `liveScroll` |
-| 8356 | `liveNavigate` |
-| 8391 | `liveInvia` |
-| 8423 | `sendInput` |
-| 8428 | `avvisaInputKo` |
-| 8438 | `livePuntoIn` |
-| 8454 | `liveClickCount` |
-| 8464 | `liveClickIn` |
-| 8481 | `liveHover` |
-| 8499 | `liveChatRender` |
-| 8508 | `liveChatPush` |
-| 8519 | `liveLogNuovo` |
-| 8526 | `liveSetStreaming` |
-| 8536 | `liveContextNow` |
-| 8547 | `liveChatSend` |
-| 8582 | `liveStop` |
-| 8604 | `fmtAgo` |
-| 8613 | `loadProgetto` |
-| 8631 | `renderProgetto` |
-| 8734 | `loadAgenda` |
-| 8780 | `renderFeatCount` |
-| 8789 | `resetFeatPanelStyle` |
-| 8801 | `setPannello` |
-| 8811 | `applicaPannello` |
-| 8838 | `setFeatPanel` |
-| 8865 | `imgUrl` |
-| 8866 | `imgPeso` |
-| 8868 | `imgCosto` |
-| 8872 | `popolaModelliImg` |
-| 8904 | `aggiornaDimensioniImg` |
-| 8925 | `aggiornaNotaImg` |
-| 8939 | `renderGalleriaImg` |
-| 8971 | `renderImmagini` |
-| 8986 | `caricaImmagini` |
-| 8998 | `generaImmagineUI` |
-| 9053 | `caricaChiavi` |
-| 9096 | `salvaChiaveUI` |
-| 9141 | `rimuoviChiaveUI` |
-| 9263 | `prevEliminaSerie` |
-| 9300 | `prevMetaNome` |
-| 9347 | `prevTrovaSerie` |
-| 9381 | `prevAttendiSerie` |
-| 9441 | `prevCentroVisibile` |
-| 9561 | `liveMoveGesto` |
-| 9653 | `liveChiudiGesto` |
-| 9690 | `liveHistory` |
-| 9717 | `liveLogStato` |
-| 9727 | `liveLogModo` |
-| 9747 | `applicaZoom` |
-| 9775 | `liveSetViewport` |
-| 9799 | `liveAllineaViewport` |
-| 9828 | `setSchermoIntero` |
-| 9868 | `liveRipristinaViewport` |
-| 9903 | `liveLogSuMisura` |
-| 9976 | `pressKeys` |
-| 10005 | `liveSendText` |
-| 10043 | `liveTypeFlush` |
-| 10075 | `liveReadClipboard` |
-| 10087 | `liveIncollaDaAppunti` |
-| 10161 | `stopStream` |
-| 10181 | `startEditMessage` |
-| 10189 | `cancelEdit` |
-| 10197 | `regenerateLast` |
-| 10216 | `notifyPref` |
-| 10217 | `renderNotifyToggle` |
-| 10228 | `ensureNotifyPermission` |
-| 10234 | `notifyDone` |
-| 10264 | `maybeAskNotify` |
-| 10284 | `renderChatSearch` |
-| 10316 | `escHtml` |
-| 10352 | `cercaNeiFile` |
-| 10380 | `renderNomeSearch` |
-| 10416 | `renderFileSearch` |
-| 10462 | `goalLines` |
-| 10469 | `escAttr` |
-| 10473 | `loadGoals` |
-| 10482 | `scrollGoalsTop` |
-| 10484 | `goalProgress` |
-| 10491 | `renderGoals` |
-| 10509 | `goalForm` |
-| 10536 | `saveGoalFromForm` |
-| 10559 | `goalCard` |
-| 10681 | `toggleGoalItem` |
-| 10693 | `executeGoal` |
-| 10701 | `deleteGoal` |
-| 10726 | `setSkillsDaPayload` |
-| 10732 | `loadSkills` |
-| 10741 | `renderSkills` |
-| 10806 | `skillForm` |
-| 10825 | `saveSkillFromForm` |
-| 10848 | `skillGroup` |
-| 10887 | `skillCard` |
-| 10971 | `deleteSkill` |
-| 11031 | `tzLabel` |
-| 11046 | `fmtWhenIT` |
-| 11058 | `cronFromTime` |
-| 11068 | `timeFromCron` |
-| 11080 | `fmtRel` |
-| 11092 | `toast` |
-| 11103 | `notifySchedule` |
-| 11118 | `loadCrons` |
-| 11129 | `renderCrons` |
-| 11156 | `cronCard` |
-| 11246 | `scrollCronsTop` |
-| 11248 | `showCronLog` |
-| 11264 | `cronForm` |
-| 11391 | `validateCronPreview` |
-| 11408 | `saveCronFromForm` |
-| 11432 | `toggleCron` |
-| 11441 | `runCronNow` |
-| 11453 | `deleteCron` |
-| 11480 | `loadJSON` |
-| 11483 | `pushHist` |
-| 11492 | `histArrows` |
-| 11507 | `renderHist` |
-| 11523 | `renderSnips` |
+| 6038 | `coperturaProHtml` |
+| 6049 | `vettoriHtml` |
+| 6061 | `renderMemoriaStato` |
+| 6092 | `disegnaAtlante` |
+| 6133 | `aggiornaControlliMemoria` |
+| 6154 | `riagganciaNodoMemoria` |
+| 6175 | `disegnaGraficiMemoria` |
+| 6217 | `renderMemoriaBuchi` |
+| 6294 | `costruisciFiltriMemoria` |
+| 6348 | `apriNodoMemoria` |
+| 6474 | `bottoneVistaPro` |
+| 6483 | `impostaVistaMemoria` |
+| 6502 | `avviaProiezione` |
+| 6544 | `costruisciAmbitiPro` |
+| 6564 | `aggiornaControlliPro` |
+| 6580 | `memorizzaNellaStoria` |
+| 6589 | `aggiornaStoriaPro` |
+| 6595 | `vaiNellaStoria` |
+| 6607 | `disegnaVettorePro` |
+| 6652 | `selezionaFrammentoPro` |
+| 6729 | `leggiParametriDec` |
+| 6738 | `mostraValoriDec` |
+| 6750 | `programmaGenerazioneDec` |
+| 6757 | `generaDallaMemoria` |
+| 6830 | `deselezionaFrammentoPro` |
+| 6913 | `openInEditor` |
+| 6924 | `fmtSize` |
+| 6933 | `jr` |
+| 6935 | `renderCrumbs` |
+| 6966 | `frow` |
+| 6980 | `stellaProgetto` |
+| 7003 | `progettoAzione` |
+| 7022 | `loadDir` |
+| 7045 | `refreshDir` |
+| 7047 | `openFile` |
+| 7076 | `jumpToLine` |
+| 7089 | `closeEditor` |
+| 7139 | `imgMime` |
+| 7140 | `isImage` |
+| 7142 | `isPdf` |
+| 7144 | `isTestoLeggibile` |
+| 7155 | `openPdfViewer` |
+| 7186 | `pMostra` |
+| 7214 | `pVai` |
+| 7222 | `pZoom` |
+| 7229 | `pAdatta` |
+| 7234 | `closePdfViewer` |
+| 7292 | `vStageBox` |
+| 7298 | `vFitScale` |
+| 7306 | `vApplica` |
+| 7329 | `vClampPan` |
+| 7345 | `vZoomA` |
+| 7359 | `vAdatta` |
+| 7364 | `vRuota` |
+| 7371 | `vCicloZoom` |
+| 7378 | `vSetInfo` |
+| 7393 | `vCaricaGalleria` |
+| 7407 | `openViewer` |
+| 7417 | `vMostra` |
+| 7461 | `vVai` |
+| 7467 | `closeViewer` |
+| 7486 | `setVFull` |
+| 7497 | `vDistanza` |
+| 7501 | `vCentro` |
+| 7535 | `vRilascia` |
+| 7632 | `ttsAudio` |
+| 7634 | `ttsTempo` |
+| 7642 | `ttsNomeDownload` |
+| 7654 | `ttsCarica` |
+| 7669 | `ttsPulsantino` |
+| 7684 | `ttsPopolaMenuFeatures` |
+| 7712 | `ttsOpzioniVoci` |
+| 7719 | `ttsMenuVelocita` |
+| 7727 | `ttsGenera` |
+| 7768 | `ttsFerma` |
+| 7784 | `ttsPlayerInline` |
+| 7841 | `ttsRicarica` |
+| 7869 | `ttsMontalo` |
+| 7892 | `ttsDisegnaParagrafi` |
+| 7920 | `ttsAlterna` |
+| 7940 | `ttsEvidenzia` |
+| 7981 | `ttsSalvaPrefs` |
+| 7994 | `ttsApriLettore` |
+| 8044 | `ttsChiudiLettore` |
+| 8081 | `ttsSalta` |
+| 8130 | `ttsFerma0` |
+| 8144 | `ttsCambiaVelocita` |
+| 8177 | `renderCompactBtn` |
+| 8185 | `doCompact` |
+| 8228 | `liveAggiornaPallino` |
+| 8239 | `applyLive` |
+| 8292 | `openLive` |
+| 8313 | `loadLastFrame` |
+| 8327 | `liveRenderFrame` |
+| 8344 | `startWatch` |
+| 8365 | `stopWatch` |
+| 8380 | `setControl` |
+| 8396 | `liveScroll` |
+| 8414 | `liveNavigate` |
+| 8449 | `liveInvia` |
+| 8481 | `sendInput` |
+| 8486 | `avvisaInputKo` |
+| 8496 | `livePuntoIn` |
+| 8512 | `liveClickCount` |
+| 8522 | `liveClickIn` |
+| 8539 | `liveHover` |
+| 8557 | `liveChatRender` |
+| 8566 | `liveChatPush` |
+| 8577 | `liveLogNuovo` |
+| 8584 | `liveSetStreaming` |
+| 8594 | `liveContextNow` |
+| 8605 | `liveChatSend` |
+| 8640 | `liveStop` |
+| 8662 | `fmtAgo` |
+| 8671 | `loadProgetto` |
+| 8689 | `renderProgetto` |
+| 8792 | `loadAgenda` |
+| 8838 | `renderFeatCount` |
+| 8847 | `resetFeatPanelStyle` |
+| 8859 | `setPannello` |
+| 8869 | `applicaPannello` |
+| 8896 | `setFeatPanel` |
+| 8923 | `imgUrl` |
+| 8924 | `imgPeso` |
+| 8926 | `imgCosto` |
+| 8930 | `popolaModelliImg` |
+| 8962 | `aggiornaDimensioniImg` |
+| 8983 | `aggiornaNotaImg` |
+| 8997 | `renderGalleriaImg` |
+| 9029 | `renderImmagini` |
+| 9044 | `caricaImmagini` |
+| 9056 | `generaImmagineUI` |
+| 9111 | `caricaChiavi` |
+| 9154 | `salvaChiaveUI` |
+| 9199 | `rimuoviChiaveUI` |
+| 9321 | `prevEliminaSerie` |
+| 9358 | `prevMetaNome` |
+| 9405 | `prevTrovaSerie` |
+| 9439 | `prevAttendiSerie` |
+| 9499 | `prevCentroVisibile` |
+| 9619 | `liveMoveGesto` |
+| 9711 | `liveChiudiGesto` |
+| 9748 | `liveHistory` |
+| 9775 | `liveLogStato` |
+| 9785 | `liveLogModo` |
+| 9805 | `applicaZoom` |
+| 9833 | `liveSetViewport` |
+| 9857 | `liveAllineaViewport` |
+| 9886 | `setSchermoIntero` |
+| 9926 | `liveRipristinaViewport` |
+| 9961 | `liveLogSuMisura` |
+| 10034 | `pressKeys` |
+| 10063 | `liveSendText` |
+| 10101 | `liveTypeFlush` |
+| 10133 | `liveReadClipboard` |
+| 10145 | `liveIncollaDaAppunti` |
+| 10219 | `stopStream` |
+| 10239 | `startEditMessage` |
+| 10247 | `cancelEdit` |
+| 10255 | `regenerateLast` |
+| 10274 | `notifyPref` |
+| 10275 | `renderNotifyToggle` |
+| 10286 | `ensureNotifyPermission` |
+| 10292 | `notifyDone` |
+| 10322 | `maybeAskNotify` |
+| 10342 | `renderChatSearch` |
+| 10374 | `escHtml` |
+| 10410 | `cercaNeiFile` |
+| 10438 | `renderNomeSearch` |
+| 10474 | `renderFileSearch` |
+| 10520 | `goalLines` |
+| 10527 | `escAttr` |
+| 10531 | `loadGoals` |
+| 10540 | `scrollGoalsTop` |
+| 10542 | `goalProgress` |
+| 10549 | `renderGoals` |
+| 10567 | `goalForm` |
+| 10594 | `saveGoalFromForm` |
+| 10617 | `goalCard` |
+| 10739 | `toggleGoalItem` |
+| 10751 | `executeGoal` |
+| 10759 | `deleteGoal` |
+| 10784 | `setSkillsDaPayload` |
+| 10790 | `loadSkills` |
+| 10799 | `renderSkills` |
+| 10864 | `skillForm` |
+| 10883 | `saveSkillFromForm` |
+| 10906 | `skillGroup` |
+| 10945 | `skillCard` |
+| 11029 | `deleteSkill` |
+| 11089 | `tzLabel` |
+| 11104 | `fmtWhenIT` |
+| 11116 | `cronFromTime` |
+| 11126 | `timeFromCron` |
+| 11138 | `fmtRel` |
+| 11150 | `toast` |
+| 11161 | `notifySchedule` |
+| 11176 | `loadCrons` |
+| 11187 | `renderCrons` |
+| 11214 | `cronCard` |
+| 11304 | `scrollCronsTop` |
+| 11306 | `showCronLog` |
+| 11322 | `cronForm` |
+| 11449 | `validateCronPreview` |
+| 11466 | `saveCronFromForm` |
+| 11490 | `toggleCron` |
+| 11499 | `runCronNow` |
+| 11511 | `deleteCron` |
+| 11538 | `loadJSON` |
+| 11541 | `pushHist` |
+| 11550 | `histArrows` |
+| 11565 | `renderHist` |
+| 11581 | `renderSnips` |
 
 ## media/*.mjs — i moduli già fuori dal monolite (53)
 
@@ -1075,6 +1078,6 @@ Per prefisso:
 | `media/check-html-js.mjs` | 33 |
 | `media/xff-echo.mjs` | 26 |
 
-### Test (59 file)
+### Test (60 file)
 
-`ask-browser` · `ask-cli` · `ask-live` · `ask-toggle` · `ask` · `browser-tool-output` · `chat-resync-browser` · `chat-switch-race` · `chat-switch-timing` · `chat-switch` · `contesto` · `context-editing` · `controllo-turno` · `decision-m-ui` · `decision-m` · `frontend-sorgente` · `functions` · `funzionalita-browser` · `hardening` · `image-api` · `image-ui` · `image-util` · `live-input` · `locali` · `mappa` · `mcp-client` · `md-render` · `memoria-audit` · `memoria-decoder` · `memoria-proiezione` · `memoria` · `palette` · `pdf-ui` · `pdf` · `progetto` · `provider-google` · `skill-collisioni` · `skill-groups-ui` · `skill-routing` · `social-publish` · `static` · `stream-reconnect-live` · `stream-replay` · `stream-resilience` · `stream-tools-browser` · `svg-preview` · `svg-sanitize` · `svg-sanitizer-retry` · `svg-stream` · `timestral` · `tool-result-limite` · `tool-strict` · `tts-download` · `turno-guardia` · `ui` · `video-ui` · `video` · `views` · `websearch-bug`
+`ask-browser` · `ask-cli` · `ask-live` · `ask-toggle` · `ask` · `browser-tool-output` · `chat-resync-browser` · `chat-switch-race` · `chat-switch-timing` · `chat-switch` · `contesto` · `context-editing` · `controllo-turno` · `decision-m-ui` · `decision-m` · `frontend-sorgente` · `functions` · `funzionalita-browser` · `hardening` · `image-api` · `image-ui` · `image-util` · `live-input` · `locali` · `mappa` · `mcp-client` · `md-render` · `memoria-audit` · `memoria-decoder` · `memoria-proiezione` · `memoria-vista` · `memoria` · `palette` · `pdf-ui` · `pdf` · `progetto` · `provider-google` · `skill-collisioni` · `skill-groups-ui` · `skill-routing` · `social-publish` · `static` · `stream-reconnect-live` · `stream-replay` · `stream-resilience` · `stream-tools-browser` · `svg-preview` · `svg-sanitize` · `svg-sanitizer-retry` · `svg-stream` · `timestral` · `tool-result-limite` · `tool-strict` · `tts-download` · `turno-guardia` · `ui` · `video-ui` · `video` · `views` · `websearch-bug`

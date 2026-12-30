@@ -79,6 +79,11 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
   // bordo del mondo (normalizzato [0,1]): i punti vivono qui
   const MONDO = { x0: 0, y0: 0, x1: 1, y1: 1 };
   let rotante = false;
+  // Coordinate di schermo del fotogramma corrente, precalcolate una volta per render (vedi
+  // `precalcolaSchermo`): riusate a ogni frame, mai riallocate.
+  let SX = new Float32Array(0);
+  let SY = new Float32Array(0);
+  let SZ = new Float32Array(0);
 
   // ------------------------------------------------------------------ geometria
 
@@ -125,6 +130,51 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
       y: vista.ty + (p.y - 0.5) * h * vista.k + h / 2,
       z: 0,
     };
+  }
+
+  /** Precalcola in `SX`, `SY`, `SZ` le coordinate di schermo di TUTTI i punti per il modo e
+   *  l'inquadratura correnti. Stessa matematica di `grezzo()`/`schermo()` (che restano per i
+   *  pochi punti che servono fuori dal ciclo di disegno: anelli, catena, selezionato). */
+  function precalcolaSchermo(w, h) {
+    const n = punti.length;
+    if (SX.length < n) {
+      SX = new Float32Array(n);
+      SY = new Float32Array(n);
+      SZ = new Float32Array(n);
+    }
+    const cx0 = w / 2 + vista.tx;
+    const cy0 = h / 2 + vista.ty;
+    const k = vista.k;
+    if (vista.modo === "3d") {
+      const ca = Math.cos(vista.ang);
+      const sa = Math.sin(vista.ang);
+      const ct = Math.cos(vista.tilt);
+      const st = Math.sin(vista.tilt);
+      const kx = w * k;
+      const ky = h * k;
+      const dist = vista.dist;
+      for (let i = 0; i < n; i++) {
+        const p = punti[i];
+        const z = p.pz || 0;
+        const x1 = p.px * ca - z * sa;
+        const z1 = p.px * sa + z * ca;
+        const y1 = p.py * ct - z1 * st;
+        const z2 = p.py * st + z1 * ct;
+        const persp = dist / (dist + 1.2 - z2);
+        SX[i] = cx0 + (x1 - 0.5) * kx * persp;
+        SY[i] = cy0 + (y1 - 0.5) * ky * persp;
+        SZ[i] = z2;
+      }
+      return;
+    }
+    const kx = w * k;
+    const ky = h * k;
+    for (let i = 0; i < n; i++) {
+      const p = punti[i];
+      SX[i] = cx0 + (p.x - 0.5) * kx;
+      SY[i] = cy0 + (p.y - 0.5) * ky;
+      SZ[i] = 0;
+    }
   }
 
   function adatta() {
@@ -235,6 +285,14 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
     ctx.fillStyle = "#05070c";
     ctx.fillRect(0, 0, w, h);
 
+    // Le coordinate di schermo si calcolano UNA volta per fotogramma, in tre Float32Array
+    // riusati. Prima `schermo(p)` allocava un oggetto {x,y,z} a ogni chiamata e in 3D si
+    // chiamava tre volte per punto (raggruppa, ordina per profondità, disegna): con 6.212
+    // punti erano ~80.000 oggetti per frame — la rotazione automatica chiedeva ~30 frame al
+    // secondo e passava più tempo nel garbage collector che a disegnare. La matematica è la
+    // stessa di `schermo()`/`grezzo()`: se cambia una, va cambiata anche l'altra.
+    precalcolaSchermo(w, h);
+
     const R = 2.2; // raggio punto in px
     const attenua = (i) => {
       // un punto si attenua se: ambito spento (già filtrato), o c'è una selezione/ricerca
@@ -261,7 +319,7 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
     // 3D: ordina per profondità (i lontani prima)
     if (vista.modo === "3d") {
       for (const [, lista] of perAmbito) {
-        lista.sort((a, b) => schermo(punti[b]).z - schermo(punti[a]).z);
+        lista.sort((a, b) => SZ[b] - SZ[a]);
       }
     }
 
@@ -272,9 +330,10 @@ export function createProiezione({ canvas, dati, onSelect = () => {}, onHover = 
       ctx.globalAlpha = stato === "off" ? 0.12 : 0.85;
       ctx.beginPath();
       for (const i of lista) {
-        const s = schermo(punti[i]);
-        ctx.moveTo(s.x + R, s.y);
-        ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
+        const x = SX[i];
+        const y = SY[i];
+        ctx.moveTo(x + R, y);
+        ctx.arc(x, y, R, 0, Math.PI * 2);
       }
       ctx.fill();
     }

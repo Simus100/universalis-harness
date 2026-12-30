@@ -6034,6 +6034,30 @@ async function caricaMemoria() {
   await disegnaAtlante();
 }
 
+/** Il chip dei vettori nella barra della proiezione: quanti frammenti hanno il loro vettore. */
+function coperturaProHtml(c) {
+  if (!c) return "";
+  if (c.mancanti > 0) {
+    return '<span class="mem-cieca" title="Un frammento senza vettore non entra nella nuvola né nel decoder: aggiorna i vettori (pulsante 🧬)">'
+      + c.vettori + "/" + c.frammenti + " con vettore · " + c.mancanti + " senza</span>";
+  }
+  const eta = c.giorni === 0 ? "aggiornati oggi" : c.giorni === null ? "" : "aggiornati " + c.giorni + " g fa";
+  return '<span title="Ogni frammento dell\'indice ha il suo vettore">vettori ' + c.vettori + "/" + c.frammenti + (eta ? " · " + eta : "") + "</span>";
+}
+
+/** La riga dei vettori nella scheda dello stato: accusa il buco, non lo nasconde. */
+function vettoriHtml(st) {
+  const c = st?.embedding?.copertura;
+  if (!c) return "";
+  if (c.mancanti > 0) {
+    return '<div class="mem-cieca" style="margin-top:4px" title="Indice e vettori si aggiornano con due comandi diversi: l\'indice da solo a fine sessione, i vettori a mano">'
+      + c.mancanti + " framment" + (c.mancanti === 1 ? "o" : "i") + " su " + c.frammenti
+      + " senza vettore: nuvola, decoder e ricerca semantica non " + (c.mancanti === 1 ? "lo" : "li") + " vedono</div>";
+  }
+  const eta = c.giorni === 0 ? "oggi" : c.giorni === null ? "" : c.giorni + " g fa";
+  return '<div class="mem-vuoto" style="margin-top:4px">vettori ' + c.vettori + "/" + c.frammenti + (eta ? " · aggiornati " + eta : "") + "</div>";
+}
+
 function renderMemoriaStato() {
   const st = memoriaDati?.stato || {};
   const v = memoriaDati?.vista || {};
@@ -6051,7 +6075,11 @@ function renderMemoriaStato() {
         : "nessun buco rilevato"}</div>`
       + (st.da_aggiornare ? '<div class="mem-cieca" style="margin-top:4px">ci sono file modificati dopo l\'ultima indicizzazione: ricostruisci</div>' : "")
     : '<div class="mem-vuoto" style="margin-top:8px">Il grafo non esiste ancora: premi «ricostruisci».</div>';
-  $("memNumeri").innerHTML = pezzi.join("") + buchi;
+  // I VETTORI: l'indice si ricostruisce da solo a fine sessione, i vettori no (si pagano).
+  // Senza questo rigo un frammento senza vettore è invisibile alla nuvola, al decoder e alla
+  // ricerca semantica — e niente lo diceva: la nuvola sembrava ferma «per magia».
+  const cop = vettoriHtml(st);
+  $("memNumeri").innerHTML = pezzi.join("") + buchi + cop;
   // «+N nuovi»: la memoria cresce di pochi nodi al giorno e il disegno si adatta allo schermo,
   // quindi senza un numero esplicito una memoria che lavora sembra ferma. Conta episodi e
   // decisioni di oggi e di ieri (gli artefatti non hanno una data: non possono essere «nuovi»).
@@ -6505,8 +6533,11 @@ async function avviaProiezione() {
   numeri.innerHTML =
     "<span><b>" + d.n + "</b> frammenti</span>" +
     "<span>t-SNE 2D · PCA 3D</span>" +
-    (d.valida === false ? '<span class="mem-cieca">da ricalcolare</span>' : "");
+    (d.valida === false ? '<span class="mem-cieca">da ricalcolare</span>' : "") +
+    coperturaProHtml(d.copertura);
   memoriaProDati = d;
+  const bv = $("memProVettori");
+  if (bv) bv.hidden = !(d.copertura && d.copertura.mancanti > 0);
   window.requestAnimationFrame(() => memoriaProVista?.render());
 }
 
@@ -6843,6 +6874,33 @@ $("memProCalcola").onclick = async () => {
     await avviaProiezione();
   } catch (e) {
     toast("proiezione non calcolata: " + String(e.message || e), "err");
+  } finally {
+    b.disabled = false;
+    b.innerHTML = t;
+  }
+};
+// «aggiorna vettori»: compare solo quando c'è un buco di copertura. È l'unica azione della
+// scheda che chiama un'API a pagamento, quindi chiede conferma e dice quanto costa.
+$("memProVettori").onclick = async () => {
+  const quanti = memoriaProDati?.copertura?.mancanti ?? 0;
+  if (!confirm("Aggiornare i vettori di " + quanti + " framment" + (quanti === 1 ? "o" : "i") + " (più quelli cambiati)?\n\nChiama l'API di embedding di Google: pochi centesimi e qualche secondo. Poi la proiezione va ricalcolata (⟳).")) return;
+  const b = $("memProVettori");
+  const t = b.innerHTML;
+  b.disabled = true;
+  b.innerHTML = "⏳ vettori…";
+  try {
+    const r = await fetch("/api/memoria/embedding/aggiorna", { method: "POST" });
+    const d = await r.json();
+    if (!d.ok) {
+      toast("vettori non aggiornati: " + (d.motivo || "errore"), "err");
+      return;
+    }
+    toast("vettori: " + d.calcolati + " calcolati su " + d.totale + " frammenti");
+    await avviaProiezione();
+    if (memoriaProDati?.valida === false) toast("ora premi ⟳ ricalcola: la nuvola è ancora quella di prima", "err");
+    if (document.body.dataset.tab === "memoria") caricaMemoria();
+  } catch (e) {
+    toast("vettori non aggiornati: " + String(e.message || e), "err");
   } finally {
     b.disabled = false;
     b.innerHTML = t;

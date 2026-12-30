@@ -382,3 +382,43 @@ export async function statoEmbedding() {
   if (!emb) return { presente: false };
   return { presente: true, n: emb.n, dim: emb.dim, modello: emb.meta?.modello || null, aggiornato: emb.meta?.aggiornato || null };
 }
+/**
+ * COPERTURA dell'indice da parte dei vettori — il numero che nessuno guardava.
+ *
+ * PERCHÉ SERVE. Indice e vettori si aggiornano con due comandi diversi: a fine sessione
+ * l'indice si ricostruisce da solo, i vettori restano fermi (ogni chiamata si paga). Il
+ * 18/12/2026 sono arrivati a 140 frammenti senza vettore: proiezione, decoder e ricerca
+ * semantica semplicemente non li vedevano — e niente lo diceva. Il 30/12/2026, guardando
+ * una nuvola che non cambiava, il conto è saltato fuori a mano: qui si può leggere.
+ *
+ * Il confronto è per HASH DEL TESTO, non per id: gli id vengono rinumerati a ogni
+ * ricostruzione dell'indice, quindi «l'id 100 c'è?» non vuol dire «questo testo ha il suo
+ * vettore?». È lo stesso criterio con cui `riusaPerTesto` riusa i vettori.
+ *
+ * Sensata si chiama con lo stesso `indice` ed `emb` già caricati: nessun disco, nessuna rete,
+ * e il risultato è in cache finché indice, numero di vettori e data non cambiano.
+ */
+let cacheCopertura = { chiave: null, valore: null };
+export function coperturaEmbedding(indice, emb = null) {
+  const frammenti = Array.isArray(indice?.frammenti) ? indice.frammenti : [];
+  const aggiornato = emb?.meta?.aggiornato || null;
+  const quando = aggiornato ? Date.parse(aggiornato) : NaN;
+  const giorni = Number.isFinite(quando) ? Math.max(0, Math.floor((Date.now() - quando) / 86400000)) : null;
+  const vuoto = (mancanti) => ({
+    vettori: emb?.n || 0,
+    frammenti: frammenti.length,
+    mancanti,
+    aggiornato,
+    giorni,
+    da_aggiornare: mancanti > 0,
+  });
+  if (!frammenti.length) return vuoto(0);
+  if (!emb?.n) return vuoto(frammenti.length);
+  const chiave = `${indice?.generato || ""}|${emb.n}|${aggiornato || ""}`;
+  if (cacheCopertura.chiave === chiave) return cacheCopertura.valore;
+  const conVettore = new Set(Array.isArray(emb.meta?.hashs) ? emb.meta.hashs : []);
+  let mancanti = 0;
+  for (const f of frammenti) if (!conVettore.has(hashTesto(f?.testo || ""))) mancanti++;
+  cacheCopertura = { chiave, valore: vuoto(mancanti) };
+  return cacheCopertura.valore;
+}
